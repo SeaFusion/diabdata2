@@ -293,17 +293,12 @@ tr:hover td{background:var(--surface2)}
       </div>
     </div>
 
-    <!-- Étape 7 : Google Sheets -->
+    <!-- Étape 7 : Firestore -->
     <div class="step-panel" id="step-7">
       <div class="card">
-        <div class="card-title"><span class="dot"></span> Google Sheets</div>
-        <div class="field" style="margin-bottom:.85rem">
-          <label>URL du Apps Script (envoi)</label>
-          <input type="url" id="webhook-url" placeholder="https://script.google.com/macros/s/…/exec">
-          <p class="hint">Pour tester sans Sheet : <a class="hint-link" href="https://webhook.site" target="_blank">webhook.site</a></p>
-        </div>
+        <div class="card-title"><span class="dot"></span> Firebase Firestore</div>
         <div id="status-msg" class="status"></div>
-        <button class="submit-btn" id="submit-btn" onclick="submitData()">↗ Enregistrer dans Google Sheets</button>
+        <button class="submit-btn" id="submit-btn" onclick="submitData()">↗ Enregistrer</button>
         <button class="reset-btn" onclick="resetForm()">Réinitialiser le formulaire</button>
       </div>
       <div class="step-nav">
@@ -345,10 +340,26 @@ tr:hover td{background:var(--surface2)}
   </div>
 </div>
 
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getFirestore, collection, addDoc, getDocs, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyB-amcZcy8uRgtGKq2ks7ApxqJXaUeTdy0",
+  authDomain: "seafusion-diabete.firebaseapp.com",
+  projectId: "seafusion-diabete",
+  storageBucket: "seafusion-diabete.firebasestorage.app",
+  messagingSenderId: "386840391746",
+  appId: "1:386840391746:web:5616d46bc4ba9a3c28bddb",
+  measurementId: "G-NZDBHVKTT3"
+};
+
+const db = getFirestore(initializeApp(firebaseConfig));
+window.saveEntry = data => addDoc(collection(db, 'entrees'), { ...data, createdAt: serverTimestamp() });
+window.fetchEntries = async () => (await getDocs(collection(db, 'entrees'))).docs.map(d => d.data());
+</script>
+
 <script>
-const WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxgxgRqGGVslK38yWb0N0HL0jbX2i3nDxYoSWQwIa436llNKpk3LOPKBlqE4LfyTix6/exec';
-const WEBHOOK_POST = WEBHOOK_URL;
-const WEBHOOK_GET  = WEBHOOK_URL;
 
 let selectedTrend='', meals=[], slowEnabled=false, chartGly=null, chartIns=null;
 let reportDays=[], currentReportDayIndex=0, reportSwipeStartX=null, reportSwipeStartY=null;
@@ -368,7 +379,6 @@ function init() {
   const hh=String(now.getHours()).padStart(2,'0'), mm=String(now.getMinutes()).padStart(2,'0');
   document.getElementById('time').value=hh+':'+mm;
   updateSlowTime(); addMeal();
-  document.getElementById('webhook-url').value=localStorage.getItem('diabetes-webhook')||WEBHOOK_POST;
   updateWizardProgress();
 }
 
@@ -517,15 +527,12 @@ function collectData(){
 }
 
 async function submitData(){
-  const url=document.getElementById('webhook-url').value.trim();
-  if(!url){showStatus('err','⚠ Veuillez entrer l\'URL du webhook.');return}
-  localStorage.setItem('diabetes-webhook',url);
   const btn=document.getElementById('submit-btn');btn.disabled=true;btn.textContent='⏳ Envoi en cours…';
   try{
-    await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify(collectData())});
-    showStatus('ok','✓ Données enregistrées dans Google Sheets !');btn.textContent='✓ Envoyé !';
-    setTimeout(()=>{btn.textContent='↗ Enregistrer dans Google Sheets';btn.disabled=false},3000);
-  }catch(e){showStatus('err','✕ Erreur de connexion.');btn.textContent='↗ Enregistrer dans Google Sheets';btn.disabled=false}
+    await saveEntry(collectData());
+    showStatus('ok','✓ Données enregistrées !');btn.textContent='✓ Envoyé !';
+    setTimeout(()=>{btn.textContent='↗ Enregistrer';btn.disabled=false},3000);
+  }catch(e){showStatus('err','✕ Erreur d\'enregistrement : '+e.message);btn.textContent='↗ Enregistrer';btn.disabled=false}
 }
 
 function showStatus(type,msg){const el=document.getElementById('status-msg');el.className='status '+type;el.textContent=msg}
@@ -553,13 +560,8 @@ async function loadReport(){
   document.getElementById('report-content').style.display='none';
   document.getElementById('report-error').style.display='none';
   try{
-    const bust='?t='+Date.now();
-    const proxy='https://corsproxy.io/?url='+encodeURIComponent(WEBHOOK_GET+bust);
-    const res=await fetch(proxy,{cache:'no-store'});
-    if(!res.ok)throw new Error('HTTP '+res.status);
-    let rows=await res.json();
-    if(typeof rows==='string')rows=JSON.parse(rows);
-    if(!rows.length){showReportErr('Aucune donnée dans le Google Sheet.');return}
+    const rows=await fetchEntries();
+    if(!rows.length){showReportErr('Aucune donnée enregistrée.');return}
     renderReport(rows);
   }catch(e){showReportErr('Impossible de charger : '+e.message)}
 }
