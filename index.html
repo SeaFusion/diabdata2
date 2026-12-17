@@ -59,6 +59,10 @@ input[type="date"]::-webkit-calendar-picker-indicator,input[type="time"]::-webki
 .meal-header{display:grid;grid-template-columns:1fr 32px 32px;gap:8px;margin-bottom:4px}
 .add-meal-btn{width:100%;background:transparent;border:1px dashed var(--border2);border-radius:var(--radius);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:14px;padding:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s;margin-top:2px}
 .add-meal-btn:hover{background:var(--surface2);color:var(--text);border-style:solid}
+.modele-bar{display:flex;gap:8px;margin-bottom:.75rem}
+.modele-bar select{flex:1;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;padding:.6rem;min-width:0}
+.modele-btn{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:.6rem .9rem;cursor:pointer}
+.modele-btn:hover{border-color:var(--accent-border)}
 .total-row{display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border-radius:var(--radius);padding:.75rem 1rem;margin-top:.75rem;border:1px solid var(--border)}
 .total-label{font-size:13px;color:var(--muted)}
 .total-val{font-family:'DM Mono',monospace;font-size:24px;font-weight:500;color:var(--accent)}
@@ -222,9 +226,16 @@ tr:hover td{background:var(--surface2)}
     <div class="step-panel" id="step-3">
       <div class="card">
         <div class="card-title"><span class="dot"></span> Repas & insuline rapide</div>
+        <div class="modele-bar">
+          <select id="modele-select"><option value="">— Choisir un modèle —</option></select>
+          <button class="modele-btn" onclick="applyModele()">Appliquer</button>
+          <button class="modele-btn" onclick="updateSelectedModele()" title="Remplacer le modèle par les repas actuels">↻ Mettre à jour</button>
+          <button class="modele-btn" onclick="deleteSelectedModele()" title="Supprimer le modèle">🗑</button>
+        </div>
         <div class="meal-header"><span>Aliment</span><span></span><span></span></div>
         <div id="meal-list"></div>
         <button class="add-meal-btn" onclick="addMeal()">+ Ajouter un aliment</button>
+        <button class="add-meal-btn" onclick="saveAsModele()">💾 Enregistrer ces repas comme modèle</button>
         <div class="sep"></div>
         <div class="row">
           <div class="field">
@@ -341,7 +352,7 @@ tr:hover td{background:var(--surface2)}
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getFirestore, collection, addDoc, getDocs, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, addDoc, getDocs, deleteDoc, updateDoc, doc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 
 const firebaseConfig = {
@@ -359,11 +370,16 @@ const db = getFirestore(app);
 const auth = getAuth(app);
 window.saveEntry = data => addDoc(collection(db, 'entrees'), { ...data, createdAt: serverTimestamp() });
 window.fetchEntries = async () => (await getDocs(collection(db, 'entrees'))).docs.map(d => d.data());
+window.saveModele = data => addDoc(collection(db, 'modeles'), data);
+window.fetchModeles = async () => (await getDocs(collection(db, 'modeles'))).docs.map(d => ({ id: d.id, ...d.data() }));
+window.deleteModele = id => deleteDoc(doc(db, 'modeles', id));
+window.updateModele = (id, data) => updateDoc(doc(db, 'modeles', id), data);
 
 document.getElementById('login-btn').onclick = () =>
   signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert('Connexion impossible : ' + e.message));
 onAuthStateChanged(auth, user => {
   document.getElementById('login-screen').style.display = user ? 'none' : 'flex';
+  if (user) refreshModeles();
 });
 </script>
 
@@ -487,6 +503,70 @@ function createMealRow(m){
   d.appendChild(nameWrapper);
   d.appendChild(micBtn); d.appendChild(rmBtn);
   return d;
+}
+
+let modeles=[];
+
+async function refreshModeles(){
+  modeles=await fetchModeles();
+  document.getElementById('modele-select').innerHTML='<option value="">— Choisir un modèle —</option>'+
+    modeles.map((m,i)=>`<option value="${i}">${m.nom}</option>`).join('');
+}
+
+function applyModele(){
+  const i=document.getElementById('modele-select').value;
+  if(i==='')return;
+  const modele=modeles[i];
+  meals=[];
+  document.getElementById('meal-list').innerHTML='';
+  (modele.repas||[]).forEach((r,k)=>{
+    const m={id:Date.now()+k,name:r.name,grammes:r.grammes||'',insulin:r.insulin??''};
+    meals.push(m);
+    const row=createMealRow(m);
+    document.getElementById('meal-list').appendChild(row);
+    const ins=document.getElementById('meal-ins-'+m.id);
+    ins.value=r.insulin??'';
+    updateMeal(m.id,'insulin',r.insulin??'');
+  });
+  if(!meals.length)addMeal();
+  document.getElementById('bonus').value=modele.bonus||'';
+  updateTotal();
+}
+
+async function saveAsModele(){
+  const filled=meals.filter(m=>m.name);
+  if(!filled.length){alert('Ajoutez au moins un aliment avant d\'enregistrer un modèle.');return}
+  const nom=prompt('Nom du modèle (ex : Petit-déjeuner habituel) :');
+  if(!nom||!nom.trim())return;
+  try{
+    await saveModele({nom:nom.trim(),repas:filled.map(m=>({name:m.name,grammes:m.grammes||'',insulin:m.insulin??''})),bonus:document.getElementById('bonus').value.trim()});
+    await refreshModeles();
+    alert('Modèle enregistré.');
+  }catch(e){alert('Erreur : '+e.message)}
+}
+
+async function updateSelectedModele(){
+  const i=document.getElementById('modele-select').value;
+  if(i==='')return;
+  const filled=meals.filter(m=>m.name);
+  if(!filled.length){alert('Ajoutez au moins un aliment avant de mettre à jour le modèle.');return}
+  if(!confirm('Remplacer le modèle « '+modeles[i].nom+' » par les repas actuels ?'))return;
+  try{
+    await updateModele(modeles[i].id,{repas:filled.map(m=>({name:m.name,grammes:m.grammes||'',insulin:m.insulin??''})),bonus:document.getElementById('bonus').value.trim()});
+    await refreshModeles();
+    document.getElementById('modele-select').value=i;
+    alert('Modèle mis à jour.');
+  }catch(e){alert('Erreur : '+e.message)}
+}
+
+async function deleteSelectedModele(){
+  const i=document.getElementById('modele-select').value;
+  if(i==='')return;
+  if(!confirm('Supprimer le modèle « '+modeles[i].nom+' » ?'))return;
+  try{
+    await deleteModele(modeles[i].id);
+    await refreshModeles();
+  }catch(e){alert('Erreur : '+e.message)}
 }
 
 function addMeal(){
