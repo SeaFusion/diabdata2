@@ -55,13 +55,13 @@ input[type="date"]::-webkit-calendar-picker-indicator,input[type="time"]::-webki
 .mic-btn:hover{border-color:var(--accent-border);color:var(--accent)}
 .mic-btn.recording{background:var(--red-soft);border-color:rgba(247,111,111,.5);color:var(--red);animation:pulse 1s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
-.meal-item{display:grid;grid-template-columns:1fr 32px 32px;gap:8px;align-items:start;margin-bottom:6px}
+.meal-item{display:grid;grid-template-columns:1fr 32px 32px;gap:8px;align-items:start;margin-bottom:6px;padding:10px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius)}
 .meal-header{display:grid;grid-template-columns:1fr 32px 32px;gap:8px;margin-bottom:4px}
 .add-meal-btn{width:100%;background:transparent;border:1px dashed var(--border2);border-radius:var(--radius);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:14px;padding:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s;margin-top:2px}
 .add-meal-btn:hover{background:var(--surface2);color:var(--text);border-style:solid}
-.modele-bar{display:flex;gap:8px;margin-bottom:.75rem}
-.modele-bar select{flex:1;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;padding:.6rem;min-width:0}
-.modele-btn{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:.6rem .9rem;cursor:pointer}
+.modele-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:.75rem}
+.modele-bar select{flex:1 1 100%;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;padding:.6rem;min-width:0}
+.modele-btn{flex:1 1 auto;white-space:nowrap;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:.6rem .9rem;cursor:pointer}
 .modele-btn:hover{border-color:var(--accent-border)}
 .total-row{display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border-radius:var(--radius);padding:.75rem 1rem;margin-top:.75rem;border:1px solid var(--border)}
 .total-label{font-size:13px;color:var(--muted)}
@@ -235,7 +235,7 @@ tr:hover td{background:var(--surface2)}
         <div class="meal-header"><span>Aliment</span><span></span><span></span></div>
         <div id="meal-list"></div>
         <button class="add-meal-btn" onclick="addMeal()">+ Ajouter un aliment</button>
-        <button class="add-meal-btn" onclick="saveAsModele()">💾 Enregistrer ces repas comme modèle</button>
+        <button class="add-meal-btn" onclick="saveAsModele()">💾 Enregistrer ce repas comme modèle</button>
         <div class="sep"></div>
         <div class="row">
           <div class="field">
