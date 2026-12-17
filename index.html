@@ -12,7 +12,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:2rem 1rem}
 .page{max-width:640px;margin:0 auto}
-header{display:flex;align-items:center;gap:14px;margin-bottom:1.5rem}
+header{display:flex;align-items:center;gap:14px;margin-bottom:1.5rem;position:relative}
 .logo{width:42px;height:42px;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px}
 h1{font-size:20px;font-weight:600;letter-spacing:-.02em}
 h1 span{color:var(--muted);font-weight:400;font-size:14px;display:block;margin-top:1px}
@@ -90,10 +90,9 @@ a.hint-link{color:var(--accent);text-decoration:none}
 a.hint-link:hover{text-decoration:underline}
 ::placeholder{color:var(--hint)}
 /* Rapport */
-.cr-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
-.cr-header h2{font-size:16px;font-weight:600}
-.refresh-btn{display:flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:13px;padding:.5rem 1rem;cursor:pointer;transition:all .15s}
-.refresh-btn:hover{color:var(--text);border-color:var(--accent-border)}
+.refresh-icon{position:absolute;right:0;top:50%;transform:translateY(-50%);display:none;align-items:center;justify-content:center;width:38px;height:38px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--muted);font-size:16px;cursor:pointer;transition:all .15s}
+.refresh-icon.visible{display:flex}
+.refresh-icon:hover{color:var(--text);border-color:var(--accent-border)}
 .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1rem}
 .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem;text-align:center}
 .stat-card .s-val{font-family:'DM Mono',monospace;font-size:26px;font-weight:500;display:block;margin-bottom:4px}
@@ -162,6 +161,7 @@ tr:hover td{background:var(--surface2)}
   <header>
     <div class="logo">🩺</div>
     <h1>Seafusion Diabète <span>Journal de glycémie</span></h1>
+    <button class="refresh-icon" id="refresh-icon" onclick="loadReport()" title="Actualiser">🔄</button>
   </header>
 
   <div class="tabs">
@@ -313,11 +313,6 @@ tr:hover td{background:var(--surface2)}
 
   <!-- RAPPORT -->
   <div class="tab-panel" id="tab-rapport">
-    <div class="cr-header">
-      <h2>Bilan</h2>
-      <button class="refresh-btn" onclick="loadReport()">🔄 Actualiser</button>
-    </div>
-
     <div id="report-loading" class="loading" style="display:none">Chargement des données…</div>
     <div id="report-error" class="status err" style="margin-bottom:1rem"></div>
 
@@ -382,6 +377,7 @@ function switchTab(name, btn) {
   document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
   btn.classList.add('active');
   document.getElementById('tab-'+name).classList.add('active');
+  document.getElementById('refresh-icon').classList.toggle('visible',name==='rapport');
   if (name==='rapport') loadReport();
 }
 
