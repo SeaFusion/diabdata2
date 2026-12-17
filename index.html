@@ -695,7 +695,7 @@ function parseMealText(repas){
     });
 }
 
-function renderMealBlock(repas, rawBonus){
+function renderMealBlock(repas, rawBonus, totalInsuline){
   const meals=parseMealText(repas);
   const bonusLabel=rawBonus?formatBonusMalus(rawBonus):'';
   const bonusVal=rawBonus?(parseFloat(String(rawBonus).replace(',','.'))||0):0;
@@ -735,7 +735,12 @@ function renderMealBlock(repas, rawBonus){
       <div class="meal-report-hd">
         <span>Repas detaille</span>
       </div>
-      <div class="meal-list">${lines}${bonusRow}</div>
+      <div class="meal-list">${lines}${bonusRow}
+        <div class="meal-row">
+          <span class="meal-name">Total</span>
+          <span class="meal-report-total">${Math.round((totalInsuline||0)*10)/10} U</span>
+        </div>
+      </div>
     </div>
   `;
 }
@@ -817,18 +822,18 @@ function renderReportDay(){
     const hasIns=displayIns>0;
     const insStr=hasIns?(displayIns+'U'):'—';
     const lentStr=r.insuline_lente>0?r.insuline_lente+'U':'';
-    const tc={Stable:'pill-s',Baisse:'pill-b',Hausse:'pill-h','Forte Baisse':'pill-sb','Forte Hausse':'pill-sh'}[r.tendance]||'';
+    const arrows={'Forte Baisse':'↓↓','Baisse':'↓','Stable':'→','Hausse':'↑','Forte Hausse':'↑↑'}[r.tendance]||'';
     div.innerHTML=`
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.4rem">
         <span style="font-family:'DM Mono',monospace;font-size:13px;color:var(--muted)">${r.heure||'--:--'}</span>
-        ${r.tendance?`<span class="pill ${tc}" style="font-size:11px">${r.tendance}</span>`:''}
       </div>
       <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:.35rem">
         <span style="font-family:'DM Mono',monospace;font-size:28px;font-weight:600;color:var(--text)">${r.glycemie||'—'}</span>
         <span style="font-size:12px;color:var(--muted)">mg/dL</span>
+        ${arrows?`<span title="${r.tendance}" style="font-size:24px;font-weight:600;color:${trendColor(r.tendance)}">${arrows}</span>`:''}
         <span style="font-size:13px;color:var(--purple);margin-left:auto">💉 ${insStr?insStr+'&#8239;Apidra':'—'}${lentStr?' &nbsp;🌙 '+lentStr+'&#8239;Toujeo':''}</span>
       </div>
-      ${renderMealBlock(r.repas,r.bonus)}
+      ${renderMealBlock(r.repas,r.bonus,r.insuline)}
       ${r.activite?`<div style="font-size:12px;color:var(--muted);margin-bottom:.25rem">🏃 ${r.activite}</div>`:''}
       ${r.notes?`<div style="font-size:12px;color:var(--hint);font-style:italic">📝 ${r.notes}</div>`:''}
     `;
