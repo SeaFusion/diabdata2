@@ -154,6 +154,10 @@ tr:hover td{background:var(--surface2)}
 </style>
 </head>
 <body>
+<div id="login-screen" style="position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;z-index:1000">
+  <p style="color:var(--muted)">Connectez-vous pour accéder au journal</p>
+  <button id="login-btn" class="submit-btn" style="width:auto;padding:.85rem 1.5rem">Se connecter avec Google</button>
+</div>
 <div class="page">
   <header>
     <div class="logo">🩺</div>
@@ -343,6 +347,7 @@ tr:hover td{background:var(--surface2)}
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getFirestore, collection, addDoc, getDocs, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyB-amcZcy8uRgtGKq2ks7ApxqJXaUeTdy0",
@@ -354,9 +359,17 @@ const firebaseConfig = {
   measurementId: "G-NZDBHVKTT3"
 };
 
-const db = getFirestore(initializeApp(firebaseConfig));
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
 window.saveEntry = data => addDoc(collection(db, 'entrees'), { ...data, createdAt: serverTimestamp() });
 window.fetchEntries = async () => (await getDocs(collection(db, 'entrees'))).docs.map(d => d.data());
+
+document.getElementById('login-btn').onclick = () =>
+  signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert('Connexion impossible : ' + e.message));
+onAuthStateChanged(auth, user => {
+  document.getElementById('login-screen').style.display = user ? 'none' : 'flex';
+});
 </script>
 
 <script>
