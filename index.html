@@ -187,9 +187,9 @@
           <button class="day-nav-btn" id="day-next" onclick="changeReportDay(1)" title="Jour suivant">›</button>
         </div>
         <div class="report-actions">
-          <button type="button" class="delete-day-btn" id="delete-day-btn" disabled>Supprimer la journée</button>
+          <div class="swipe-hint">Glissez vers la gauche ou la droite pour changer de jour</div>
+          <button type="button" class="delete-day-btn" id="delete-day-btn" aria-label="Supprimer la journée" title="Supprimer la journée" disabled><span class="delete-day-trash" aria-hidden="true">🗑</span></button>
         </div>
-        <div class="swipe-hint">Glissez vers la gauche ou la droite pour changer de jour</div>
         <div id="entries-list"></div>
       </div>
     </div>

@@ -182,6 +182,14 @@ async function runTests() {
       assertEqual(doc.getElementById('avg-gly').textContent, '160', 'La moyenne glycémique est incorrecte');
       assertEqual(doc.getElementById('day-title').textContent, 'Jeudi 2 avril 2026', 'Le bilan ne selectionne pas le jour le plus recent');
       assertEqual(doc.getElementById('day-subtitle').textContent, '3 entrees', 'Le bilan doit inclure les entrees sans glycemie pour la suppression par jour');
+      assertEqual(doc.querySelector('.swipe-hint').parentElement, doc.getElementById('delete-day-btn').parentElement, 'L’indication de glissement et la corbeille doivent partager une ligne');
+      assertEqual(app.getComputedStyle(doc.querySelector('.swipe-hint')).textAlign, 'center', 'L’indication de glissement doit etre centree');
+      const dayDeleteIcon = doc.querySelector('.delete-day-trash');
+      const dayDeleteSize = parseFloat(app.getComputedStyle(dayDeleteIcon).fontSize);
+      const entryDeleteSize = parseFloat(app.getComputedStyle(doc.querySelector('.entry-delete-btn')).fontSize);
+      if (dayDeleteSize <= entryDeleteSize) {
+        throw new Error('La corbeille de suppression de la journée doit être plus grande que celles des entrées.');
+      }
       doc.getElementById('day-prev').click();
       assertEqual(doc.getElementById('day-title').textContent, 'Mercredi 1 avril 2026', 'La navigation vers le jour precedent ne fonctionne pas');
       doc.getElementById('day-next').click();
@@ -207,7 +215,9 @@ async function runTests() {
       await new Promise(resolve => setTimeout(resolve, 0));
       assertEqual(deletedEntryId, 'entry-apr2-1', 'La suppression individuelle vise la mauvaise entree');
       assertEqual(doc.getElementById('day-title').textContent, 'Jeudi 2 avril 2026', 'Le bilan doit rester sur le jour consulte apres une suppression');
-      assertEqual(doc.getElementById('delete-day-btn').textContent, 'Supprimer la journée (2)', 'Le bouton de suppression du jour doit afficher le nombre d’entrees restantes');
+      assertEqual(doc.getElementById('delete-day-btn').textContent, '🗑', 'Le bouton de suppression de la journée doit contenir seulement la corbeille');
+      assertEqual(doc.querySelectorAll('#delete-day-btn .delete-day-arrow').length, 0, 'La flèche ne doit plus apparaitre');
+      assertEqual(doc.getElementById('delete-day-btn').getAttribute('aria-label'), 'Supprimer les 2 entrées du Jeudi 2 avril 2026', 'Le bouton discret doit conserver son libelle accessible');
 
       doc.getElementById('delete-day-btn').click();
       await new Promise(resolve => setTimeout(resolve, 0));

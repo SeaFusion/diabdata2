@@ -534,7 +534,8 @@ function renderReportDay(){
     prevBtn.disabled=true;
     nextBtn.disabled=true;
     deleteDayBtn.disabled=true;
-    deleteDayBtn.textContent='Supprimer la journée';
+    deleteDayBtn.setAttribute('aria-label','Supprimer la journée');
+    deleteDayBtn.title='Supprimer la journée';
     return;
   }
 
@@ -544,7 +545,9 @@ function renderReportDay(){
   prevBtn.disabled=currentReportDayIndex===0;
   nextBtn.disabled=currentReportDayIndex===reportDays.length-1;
   deleteDayBtn.disabled=day.allEntries.some(entry=>!entry.id);
-  deleteDayBtn.textContent=`Supprimer la journée (${day.allEntries.length})`;
+  const dayDeleteLabel=`Supprimer les ${day.allEntries.length} entrées du ${humanDateLabel(day.date)}`;
+  deleteDayBtn.setAttribute('aria-label',dayDeleteLabel);
+  deleteDayBtn.title=dayDeleteLabel;
   deleteDayBtn.onclick=()=>deleteReportDay(day,deleteDayBtn);
 
   day.entries.forEach((r,i)=>{
@@ -562,7 +565,7 @@ function renderReportDay(){
     div.innerHTML=`
       <div class="report-entry-header">
         <span style="font-family:'DM Mono',monospace;font-size:13px;color:var(--muted)">${r.heure||'--:--'}</span>
-        <button type="button" class="entry-delete-btn" aria-label="Supprimer cette entrée"${r.id?'':' disabled'}>Supprimer</button>
+        <button type="button" class="entry-delete-btn" aria-label="Supprimer cette entrée" title="Supprimer cette entrée"${r.id?'':' disabled'}>🗑</button>
       </div>
       <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:.35rem">
         <span style="font-family:'DM Mono',monospace;font-size:28px;font-weight:600;color:var(--text)">${r.glycemie||'—'}</span>
@@ -577,7 +580,11 @@ function renderReportDay(){
       ${r.activite?`<div style="font-size:12px;color:var(--muted);margin-bottom:.25rem">🏃 ${r.activite}</div>`:''}
       ${r.notes?`<div style="font-size:12px;color:var(--hint);font-style:italic">📝 ${r.notes}</div>`:''}
     `;
-    div.querySelector('.entry-delete-btn').addEventListener('click',event=>deleteReportEntry(r,event.currentTarget));
+    const deleteEntryBtn=div.querySelector('.entry-delete-btn');
+    const entryDeleteLabel=`Supprimer l’entrée du ${humanDateLabel(r.dateKey)} à ${r.heure||'heure inconnue'}`;
+    deleteEntryBtn.setAttribute('aria-label',entryDeleteLabel);
+    deleteEntryBtn.title=entryDeleteLabel;
+    deleteEntryBtn.addEventListener('click',event=>deleteReportEntry(r,event.currentTarget));
     list.appendChild(div);
   });
 
