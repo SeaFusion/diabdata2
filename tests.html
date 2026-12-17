@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tests de non-regression - Seafusion Diabete</title>
+  <style>
+    body{font-family:system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#222}
+    #summary{font-weight:600}
+    #results li{margin:.5rem 0}
+    .pass{color:#18743b}
+    .fail{color:#b42318}
+    #app-under-test{display:none}
+  </style>
+</head>
+<body>
+  <h1>Tests de non-regression</h1>
+  <p id="summary" role="status">Preparation des tests...</p>
+  <ol id="results"></ol>
+  <iframe id="app-under-test" title="Application en test"></iframe>
+  <script src="tests.js" defer></script>
+</body>
+</html>

@@ -7,154 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="foods.js"></script>
-<style>
-:root{--bg:#0f1117;--surface:#1a1d27;--surface2:#22263a;--border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);--text:#eef0f6;--muted:#7a7f9a;--hint:#4a4f66;--accent:#4f8ef7;--accent-soft:rgba(79,142,247,0.12);--accent-border:rgba(79,142,247,0.35);--green:#3ecf8e;--green-soft:rgba(62,207,142,0.1);--red:#f76f6f;--red-soft:rgba(247,111,111,0.1);--amber:#f7b24f;--amber-soft:rgba(247,178,79,0.1);--purple:#a78bfa;--radius:10px;--radius-lg:16px}
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:2rem 1rem}
-.page{max-width:640px;margin:0 auto}
-header{display:flex;align-items:center;gap:14px;margin-bottom:1.5rem;position:relative}
-.logo{width:42px;height:42px;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px}
-h1{font-size:20px;font-weight:600;letter-spacing:-.02em}
-h1 span{color:var(--muted);font-weight:400;font-size:14px;display:block;margin-top:1px}
-.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:4px;margin-bottom:1.5rem}
-.tab{flex:1;padding:.6rem;border:none;background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;border-radius:10px;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:6px}
-.tab:hover{color:var(--text)}
-.tab.active{background:var(--surface2);color:var(--text);border:1px solid var(--border2)}
-.tab-panel{display:none}
-.tab-panel.active{display:block}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem 1.5rem;margin-bottom:1rem;transition:border-color .2s}
-.card:focus-within{border-color:var(--border2)}
-.card-title{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:1rem;display:flex;align-items:center;gap:7px}
-.card-title .dot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.5}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:.85rem}
-.row:last-child{margin-bottom:0}
-.field{display:flex;flex-direction:column;gap:5px}
-label{font-size:12px;color:var(--muted);font-weight:500}
-input[type="text"],input[type="number"],input[type="date"],input[type="time"],input[type="url"],textarea{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:15px;padding:9px 12px;outline:none;transition:border-color .2s,background .2s;width:100%}
-input:focus,textarea:focus{border-color:var(--accent-border);background:rgba(79,142,247,.04)}
-input[type="number"]{font-family:'DM Mono',monospace}
-textarea{resize:vertical;min-height:80px;line-height:1.6}
-input[type="date"]::-webkit-calendar-picker-indicator,input[type="time"]::-webkit-calendar-picker-indicator{filter:invert(.5);cursor:pointer}
-.trend-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:4px}
-.trend-btn{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;padding:8px 4px;text-align:center;color:var(--muted);transition:all .15s;font-family:'DM Sans',sans-serif}
-.trend-btn:hover{border-color:var(--border2);color:var(--text)}
-.trend-btn.active{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent)}
-.trend-btn[data-val="Stable"] .arr{color:var(--green)}
-.trend-btn[data-val="Baisse"] .arr,.trend-btn[data-val="Hausse"] .arr{color:var(--amber)}
-.trend-btn[data-val="Forte Baisse"] .arr,.trend-btn[data-val="Forte Hausse"] .arr{color:var(--red)}
-.trend-btn[data-val="Stable"].active{background:var(--green-soft);border-color:rgba(62,207,142,.35);color:var(--green)}
-.trend-btn[data-val="Baisse"].active,.trend-btn[data-val="Hausse"].active{background:var(--amber-soft);border-color:rgba(247,178,79,.35);color:var(--amber)}
-.trend-btn[data-val="Forte Baisse"].active,.trend-btn[data-val="Forte Hausse"].active{background:var(--red-soft);border-color:rgba(247,111,111,.35);color:var(--red)}
-.trend-btn .arr{font-size:20px;line-height:1.2;display:block}
-.trend-btn .lbl{font-size:10px;display:block;margin-top:2px}
-.meal-header span{font-size:11px;color:var(--hint)}
-.meal-item input{font-size:14px;padding:8px 10px}
-.rm-btn{width:32px;height:36px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;color:var(--hint);font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}
-.rm-btn:hover{background:var(--red-soft);border-color:rgba(247,111,111,.3);color:var(--red)}
-.mic-btn{width:32px;height:36px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;color:var(--muted);font-size:15px;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}
-.mic-btn:hover{border-color:var(--accent-border);color:var(--accent)}
-.mic-btn.recording{background:var(--red-soft);border-color:rgba(247,111,111,.5);color:var(--red);animation:pulse 1s infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
-.meal-item{display:grid;grid-template-columns:1fr 32px 32px;gap:8px;align-items:start;margin-bottom:6px;padding:10px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius)}
-.meal-header{display:grid;grid-template-columns:1fr 32px 32px;gap:8px;margin-bottom:4px}
-.add-meal-btn{width:100%;background:transparent;border:1px dashed var(--border2);border-radius:var(--radius);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:14px;padding:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s;margin-top:2px}
-.add-meal-btn:hover{background:var(--surface2);color:var(--text);border-style:solid}
-.modele-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:.75rem}
-.modele-bar select{flex:1 1 100%;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;padding:.6rem;min-width:0}
-.modele-btn{flex:1 1 auto;white-space:nowrap;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:.6rem .9rem;cursor:pointer}
-.modele-btn:hover{border-color:var(--accent-border)}
-.total-row{display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border-radius:var(--radius);padding:.75rem 1rem;margin-top:.75rem;border:1px solid var(--border)}
-.total-label{font-size:13px;color:var(--muted)}
-.total-val{font-family:'DM Mono',monospace;font-size:24px;font-weight:500;color:var(--accent)}
-.toggle-row{display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:4px 0;margin-bottom:.75rem;user-select:none}
-.toggle-label{font-size:14px;color:var(--text)}
-.toggle{width:42px;height:24px;background:var(--surface2);border:1px solid var(--border2);border-radius:12px;position:relative;transition:background .2s,border-color .2s;flex-shrink:0}
-.toggle.on{background:var(--accent);border-color:var(--accent)}
-.toggle::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .2s}
-.toggle.on::after{left:21px}
-.slow-panel{display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;gap:12px;align-items:center}
-.slow-panel.visible{display:flex}
-.slow-panel .syringe{font-size:28px}
-.slow-panel .field{flex:1}
-.slow-time{text-align:right;font-size:12px;color:var(--muted);line-height:1.8;flex-shrink:0}
-.slow-time strong{font-family:'DM Mono',monospace;font-size:16px;color:var(--text);display:block}
-.badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:500;padding:2px 8px;border-radius:20px;background:var(--amber-soft);color:var(--amber);border:1px solid rgba(247,178,79,.2);margin-left:8px;text-transform:none;letter-spacing:0}
-.submit-btn{width:100%;background:var(--accent);border:none;border-radius:var(--radius);color:#fff;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;padding:.85rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:opacity .2s,transform .1s}
-.submit-btn:hover{opacity:.9}
-.submit-btn:active{transform:scale(.99)}
-.submit-btn:disabled{opacity:.4;cursor:not-allowed}
-.reset-btn{width:100%;background:transparent;border:1px solid var(--border2);border-radius:var(--radius);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:14px;padding:.7rem;cursor:pointer;margin-top:.5rem;transition:all .15s}
-.reset-btn:hover{background:var(--surface2);color:var(--text)}
-.status{border-radius:var(--radius);padding:.65rem 1rem;font-size:14px;display:none;margin-bottom:.75rem;font-weight:500}
-.status.ok{background:var(--green-soft);color:var(--green);border:1px solid rgba(62,207,142,.2);display:block}
-.status.err{background:var(--red-soft);color:var(--red);border:1px solid rgba(247,111,111,.2);display:block}
-.sep{height:1px;background:var(--border);margin:.75rem 0}
-.hint{font-size:12px;color:var(--hint);margin-top:4px;line-height:1.5}
-a.hint-link{color:var(--accent);text-decoration:none}
-a.hint-link:hover{text-decoration:underline}
-::placeholder{color:var(--hint)}
-/* Rapport */
-.refresh-icon{position:absolute;right:0;top:50%;transform:translateY(-50%);display:none;align-items:center;justify-content:center;width:38px;height:38px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--muted);font-size:16px;cursor:pointer;transition:all .15s}
-.refresh-icon.visible{display:flex}
-.refresh-icon:hover{color:var(--text);border-color:var(--accent-border)}
-.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1rem}
-.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem;text-align:center}
-.stat-card .s-val{font-family:'DM Mono',monospace;font-size:26px;font-weight:500;display:block;margin-bottom:4px}
-.stat-card .s-lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-.stat-card.blue .s-val{color:var(--accent)}
-.stat-card.green .s-val{color:var(--green)}
-.stat-card.red .s-val{color:var(--red)}
-.stat-card.amber .s-val{color:var(--amber)}
-.stat-card.purple .s-val{color:var(--purple)}
-.chart-wrap{position:relative;height:220px;margin-bottom:.5rem}
-.loading{text-align:center;padding:3rem;color:var(--muted);font-size:14px}
-.sc-title{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:.75rem;display:flex;align-items:center;gap:7px}
-.day-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:.9rem;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:.55rem .7rem}
-.day-nav-btn{width:34px;height:34px;border-radius:var(--radius);border:1px solid var(--border2);background:transparent;color:var(--text);font-size:18px;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.day-nav-btn:hover{border-color:var(--accent-border);color:var(--accent)}
-.day-nav-btn:disabled{opacity:.35;cursor:not-allowed}
-.day-nav-label{text-align:center;line-height:1.25;flex:1;min-width:0}
-.day-nav-label strong{display:block;font-size:15px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.day-nav-label span{display:block;font-size:11px;color:var(--muted)}
-.swipe-hint{text-align:center;font-size:11px;color:var(--hint);margin-bottom:.7rem;user-select:none}
-#entries-list.swipe-anim{animation:swipeIn .2s ease}
-@keyframes swipeIn{from{opacity:.45;transform:translateX(8px)}to{opacity:1;transform:translateX(0)}}
-.table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th{text-align:left;padding:.5rem .75rem;color:var(--muted);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--border2)}
-td{padding:.6rem .75rem;border-bottom:1px solid var(--border);vertical-align:middle}
-tr:last-child td{border-bottom:none}
-tr:hover td{background:var(--surface2)}
-.pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;font-weight:500}
-.pill-sb,.pill-sh{background:rgba(247,111,111,.15);color:var(--red)}
-.pill-b,.pill-h{background:rgba(247,178,79,.15);color:var(--amber)}
-.pill-s{background:rgba(62,207,142,.15);color:var(--green)}
-.chart-legend{display:flex;gap:16px;justify-content:center;font-size:11px;color:var(--muted);margin-top:.5rem}
-.meal-report{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:.55rem .65rem;margin-bottom:.35rem}
-.meal-report-hd{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.45rem}
-.meal-report-total{font-family:'DM Mono',monospace;color:var(--accent);font-size:12px}
-.meal-list{display:grid;gap:6px}
-.meal-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:9px;padding:.4rem .5rem}
-.meal-name{font-size:12px;color:var(--text);line-height:1.35}
-.meal-unit{font-family:'DM Mono',monospace;font-size:12px;color:var(--amber);white-space:nowrap}
-.carb-hint{font-size:10px;min-height:13px;line-height:1.4;white-space:normal;color:var(--hint)}
-/* Wizard */
-.wizard-progress{display:flex;align-items:center;gap:12px;margin-bottom:1.25rem}
-.wizard-steps{display:flex;gap:4px;flex:1}
-.wizard-step-dot{flex:1;height:3px;border-radius:2px;background:var(--surface2);transition:background .3s}
-.wizard-step-dot.done{background:var(--accent)}
-.wizard-step-dot.active{background:var(--accent-border)}
-.wizard-label{font-size:12px;color:var(--muted);white-space:nowrap;flex-shrink:0}
-.step-panel{display:none}
-.step-panel.active{display:block}
-.step-nav{display:flex;gap:10px;margin-bottom:1rem}
-.step-back-btn{background:transparent;border:1px solid var(--border2);border-radius:var(--radius);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;padding:.75rem 1.1rem;cursor:pointer;transition:all .15s;flex-shrink:0}
-.step-back-btn:hover{background:var(--surface2);color:var(--text)}
-.step-next-btn{background:var(--accent);border:none;border-radius:var(--radius);color:#fff;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;padding:.75rem 1.5rem;cursor:pointer;transition:opacity .2s,transform .1s;margin-left:auto}
-.step-next-btn:hover{opacity:.9}
-.step-next-btn:active{transform:scale(.99)}
-@media(max-width:480px){.row{grid-template-columns:1fr}.trend-btn .lbl{display:none}.stat-grid{grid-template-columns:1fr 1fr}}
-</style>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div id="login-screen" style="position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;z-index:1000">
@@ -178,7 +31,7 @@ tr:hover td{background:var(--surface2)}
     <!-- Wizard Progress -->
     <div class="wizard-progress">
       <div class="wizard-steps" id="wizard-dots"></div>
-      <span class="wizard-label" id="wizard-label">Étape 1 / 7</span>
+      <span class="wizard-label" id="wizard-label">Étape 1 / 5</span>
     </div>
 
     <!-- Étape 1 : Date & Heure -->
@@ -190,13 +43,6 @@ tr:hover td{background:var(--surface2)}
           <div class="field"><label>Heure</label><input type="time" id="time" oninput="updateSlowTime()"></div>
         </div>
       </div>
-      <div class="step-nav">
-        <button class="step-next-btn" onclick="goStep(2)">Suivant →</button>
-      </div>
-    </div>
-
-    <!-- Étape 2 : Glycémie -->
-    <div class="step-panel" id="step-2">
       <div class="card">
         <div class="card-title"><span class="dot"></span> Glycémie</div>
         <div class="row">
@@ -217,13 +63,12 @@ tr:hover td{background:var(--surface2)}
         </div>
       </div>
       <div class="step-nav">
-        <button class="step-back-btn" onclick="goStep(1)">← Retour</button>
-        <button class="step-next-btn" onclick="goStep(3)">Suivant →</button>
+        <button class="step-next-btn" onclick="goStep(2)">Suivant →</button>
       </div>
     </div>
 
-    <!-- Étape 3 : Repas & insuline rapide -->
-    <div class="step-panel" id="step-3">
+    <!-- Étape 2 : Repas & insuline rapide -->
+    <div class="step-panel" id="step-2">
       <div class="card">
         <div class="card-title"><span class="dot"></span> Repas & insuline rapide</div>
         <div class="modele-bar">
@@ -250,13 +95,13 @@ tr:hover td{background:var(--surface2)}
         </div>
       </div>
       <div class="step-nav">
-        <button class="step-back-btn" onclick="goStep(2)">← Retour</button>
-        <button class="step-next-btn" onclick="goStep(4)">Suivant →</button>
+        <button class="step-back-btn" onclick="goStep(1)">← Retour</button>
+        <button class="step-next-btn" onclick="goStep(3)">Suivant →</button>
       </div>
     </div>
 
-    <!-- Étape 4 : Insuline lente -->
-    <div class="step-panel" id="step-4">
+    <!-- Étape 3 : Insuline lente -->
+    <div class="step-panel" id="step-3">
       <div class="card">
         <div class="card-title"><span class="dot"></span> Insuline lente <span class="badge">🌙 1× / jour — soir</span></div>
         <div class="toggle-row" onclick="toggleSlow()">
@@ -273,13 +118,13 @@ tr:hover td{background:var(--surface2)}
         </div>
       </div>
       <div class="step-nav">
-        <button class="step-back-btn" onclick="goStep(3)">← Retour</button>
-        <button class="step-next-btn" onclick="goStep(5)">Suivant →</button>
+        <button class="step-back-btn" onclick="goStep(2)">← Retour</button>
+        <button class="step-next-btn" onclick="goStep(4)">Suivant →</button>
       </div>
     </div>
 
-    <!-- Étape 5 : Activité physique -->
-    <div class="step-panel" id="step-5">
+    <!-- Étape 4 : Activité physique et notes -->
+    <div class="step-panel" id="step-4">
       <div class="card">
         <div class="card-title"><span class="dot"></span> Activité physique</div>
         <div style="display:flex;gap:8px;align-items:flex-start">
@@ -287,14 +132,6 @@ tr:hover td{background:var(--surface2)}
           <button class="mic-btn" id="mic-activite" onclick="startVoiceField('activite','mic-activite')" title="Dicter" style="margin-top:0;height:38px;width:38px">🎤</button>
         </div>
       </div>
-      <div class="step-nav">
-        <button class="step-back-btn" onclick="goStep(4)">← Retour</button>
-        <button class="step-next-btn" onclick="goStep(6)">Suivant →</button>
-      </div>
-    </div>
-
-    <!-- Étape 6 : Notes libres -->
-    <div class="step-panel" id="step-6">
       <div class="card">
         <div class="card-title"><span class="dot"></span> Notes libres</div>
         <div style="display:flex;gap:8px;align-items:flex-start">
@@ -303,13 +140,13 @@ tr:hover td{background:var(--surface2)}
         </div>
       </div>
       <div class="step-nav">
-        <button class="step-back-btn" onclick="goStep(5)">← Retour</button>
-        <button class="step-next-btn" onclick="goStep(7)">Suivant →</button>
+        <button class="step-back-btn" onclick="goStep(3)">← Retour</button>
+        <button class="step-next-btn" onclick="goStep(5)">Suivant →</button>
       </div>
     </div>
 
-    <!-- Étape 7 : Firestore -->
-    <div class="step-panel" id="step-7">
+    <!-- Étape 5 : Enregistrement -->
+    <div class="step-panel" id="step-5">
       <div class="card">
         <div class="card-title"><span class="dot"></span> Firebase Firestore</div>
         <div id="status-msg" class="status"></div>
@@ -317,7 +154,7 @@ tr:hover td{background:var(--surface2)}
         <button class="reset-btn" onclick="resetForm()">Réinitialiser le formulaire</button>
       </div>
       <div class="step-nav">
-        <button class="step-back-btn" onclick="goStep(6)">← Retour</button>
+        <button class="step-back-btn" onclick="goStep(4)">← Retour</button>
       </div>
     </div>
   </div>
@@ -350,709 +187,8 @@ tr:hover td{background:var(--surface2)}
   </div>
 </div>
 
-<script type="module">
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getFirestore, collection, addDoc, getDocs, deleteDoc, updateDoc, doc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+<script type="module" src="firebase.js"></script>
 
-const firebaseConfig = {
-  apiKey: "AIzaSyB-amcZcy8uRgtGKq2ks7ApxqJXaUeTdy0",
-  authDomain: "seafusion-diabete.firebaseapp.com",
-  projectId: "seafusion-diabete",
-  storageBucket: "seafusion-diabete.firebasestorage.app",
-  messagingSenderId: "386840391746",
-  appId: "1:386840391746:web:5616d46bc4ba9a3c28bddb",
-  measurementId: "G-NZDBHVKTT3"
-};
-
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
-const auth = getAuth(app);
-window.saveEntry = data => addDoc(collection(db, 'entrees'), { ...data, createdAt: serverTimestamp() });
-window.fetchEntries = async () => (await getDocs(collection(db, 'entrees'))).docs.map(d => d.data());
-window.saveModele = data => addDoc(collection(db, 'modeles'), data);
-window.fetchModeles = async () => (await getDocs(collection(db, 'modeles'))).docs.map(d => ({ id: d.id, ...d.data() }));
-window.deleteModele = id => deleteDoc(doc(db, 'modeles', id));
-window.updateModele = (id, data) => updateDoc(doc(db, 'modeles', id), data);
-
-document.getElementById('login-btn').onclick = () =>
-  signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert('Connexion impossible : ' + e.message));
-onAuthStateChanged(auth, user => {
-  document.getElementById('login-screen').style.display = user ? 'none' : 'flex';
-  if (user) refreshModeles();
-});
-</script>
-
-<script>
-
-let selectedTrend='', meals=[], slowEnabled=false, chartGly=null, chartIns=null;
-let reportDays=[], currentReportDayIndex=0, reportSwipeStartX=null, reportSwipeStartY=null;
-
-function switchTab(name, btn) {
-  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
-  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
-  btn.classList.add('active');
-  document.getElementById('tab-'+name).classList.add('active');
-  document.getElementById('refresh-icon').classList.toggle('visible',name==='rapport');
-  if (name==='rapport') loadReport();
-}
-
-function init() {
-  const now=new Date();
-  const yyyy=now.getFullYear(), mo=String(now.getMonth()+1).padStart(2,'0'), dd=String(now.getDate()).padStart(2,'0');
-  document.getElementById('date').value=yyyy+'-'+mo+'-'+dd;
-  const hh=String(now.getHours()).padStart(2,'0'), mm=String(now.getMinutes()).padStart(2,'0');
-  document.getElementById('time').value=hh+':'+mm;
-  updateSlowTime(); addMeal();
-  updateWizardProgress();
-}
-
-function updateSlowTime(){document.getElementById('slow-time-display').textContent=document.getElementById('time').value||'—'}
-function toggleSlow(){slowEnabled=!slowEnabled;document.getElementById('slow-toggle').className='toggle'+(slowEnabled?' on':'');document.getElementById('slow-panel').className='slow-panel'+(slowEnabled?' visible':'')}
-function selectTrend(btn){document.querySelectorAll('.trend-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');selectedTrend=btn.dataset.val}
-
-function lookupCarbs(query){
-  const q=query.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
-  if(q.length<2) return null;
-  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  let match=FOODS_DB.find(([n])=>norm(n).startsWith(q));
-  if(!match) match=FOODS_DB.find(([n])=>norm(n).includes(q));
-  if(!match){
-    const words=q.split(' ').filter(Boolean);
-    match=FOODS_DB.find(([n])=>words.every(w=>norm(n).includes(w)));
-  }
-  return match||null;
-}
-
-function createMealRow(m){
-  const d=document.createElement('div');
-  d.className='meal-item';
-  d.id='meal-row-'+m.id;
-
-  const nameInput=document.createElement('input');
-  nameInput.type='text'; nameInput.placeholder="Nom de l'aliment";
-  nameInput.id='meal-name-'+m.id; nameInput.value=m.name;
-  const carbHint=document.createElement('span');
-  carbHint.className='carb-hint';
-
-  let carbsPer100=null;
-  function recalcInsulin(){
-    const g=parseFloat(grmInput.value);
-    if(carbsPer100!==null && g>0){
-      const units=Math.round(carbsPer100*g/100/8);
-      insInput.value=units;
-      updateMeal(m.id,'insulin',units);
-      updateTotal();
-    }
-  }
-
-  nameInput.oninput=()=>{
-    updateMeal(m.id,'name',nameInput.value);
-    const q=nameInput.value.trim();
-    if(q.length>=2){
-      const match=lookupCarbs(q);
-      if(match){
-        carbsPer100=match[1];
-        const ins=Math.round(match[1]/8*10)/10;
-        carbHint.textContent='\uD83C\uDF3E '+match[1]+'g gluc./100g \u2192 ~'+ins+'U';
-        carbHint.style.color='var(--amber)';
-        recalcInsulin();
-      } else {
-        carbsPer100=null;
-        carbHint.textContent='glucides inconnus';
-        carbHint.style.color='var(--hint)';
-      }
-    } else {carbsPer100=null;carbHint.textContent='';}
-  };
-
-  const grmLabel=document.createElement('label');
-  grmLabel.textContent='Grammes';
-  grmLabel.style.cssText='font-size:12px;color:var(--muted);font-weight:500;margin-top:6px';
-  const grmInput=document.createElement('input');
-  grmInput.type='number'; grmInput.placeholder='0'; grmInput.min='0'; grmInput.step='1';
-  grmInput.id='meal-grm-'+m.id; grmInput.value=m.grammes||'';
-  grmInput.oninput=()=>{updateMeal(m.id,'grammes',grmInput.value);recalcInsulin();};
-
-  const insInput=document.createElement('input');
-  insInput.type='number'; insInput.placeholder='0'; insInput.min='0'; insInput.step='1';
-  insInput.id='meal-ins-'+m.id; insInput.value=m.insulin;
-  insInput.style.textAlign='right';
-  insInput.oninput=()=>{updateMeal(m.id,'insulin',insInput.value)};
-
-  const micBtn=document.createElement('button');
-  micBtn.className='mic-btn'; micBtn.id='mic-'+m.id; micBtn.title='Dicter';
-  micBtn.textContent='🎤';
-  micBtn.onclick=()=>startVoice(m.id);
-
-  const rmBtn=document.createElement('button');
-  rmBtn.className='rm-btn'; rmBtn.textContent='✕';
-  rmBtn.onclick=()=>removeMeal(m.id);
-
-  const insLabel=document.createElement('label');
-  insLabel.textContent='Insuline (U)';
-  insLabel.style.cssText='font-size:12px;color:var(--muted);font-weight:500;margin-top:6px';
-
-  const nameWrapper=document.createElement('div');
-  nameWrapper.style.cssText='display:flex;flex-direction:column;gap:2px;min-width:0';
-  nameWrapper.appendChild(nameInput);
-  nameWrapper.appendChild(carbHint);
-  nameWrapper.appendChild(grmLabel);
-  nameWrapper.appendChild(grmInput);
-  nameWrapper.appendChild(insLabel);
-  nameWrapper.appendChild(insInput);
-  d.appendChild(nameWrapper);
-  d.appendChild(micBtn); d.appendChild(rmBtn);
-  return d;
-}
-
-let modeles=[];
-
-async function refreshModeles(){
-  modeles=await fetchModeles();
-  document.getElementById('modele-select').innerHTML='<option value="">— Choisir un modèle —</option>'+
-    modeles.map((m,i)=>`<option value="${i}">${m.nom}</option>`).join('');
-}
-
-function applyModele(){
-  const i=document.getElementById('modele-select').value;
-  if(i==='')return;
-  const modele=modeles[i];
-  meals=[];
-  document.getElementById('meal-list').innerHTML='';
-  (modele.repas||[]).forEach((r,k)=>{
-    const m={id:Date.now()+k,name:r.name,grammes:r.grammes||'',insulin:r.insulin??''};
-    meals.push(m);
-    const row=createMealRow(m);
-    document.getElementById('meal-list').appendChild(row);
-    const ins=document.getElementById('meal-ins-'+m.id);
-    ins.value=r.insulin??'';
-    updateMeal(m.id,'insulin',r.insulin??'');
-  });
-  if(!meals.length)addMeal();
-  document.getElementById('bonus').value=modele.bonus||'';
-  updateTotal();
-}
-
-async function saveAsModele(){
-  const filled=meals.filter(m=>m.name);
-  if(!filled.length){alert('Ajoutez au moins un aliment avant d\'enregistrer un modèle.');return}
-  const nom=prompt('Nom du modèle (ex : Petit-déjeuner habituel) :');
-  if(!nom||!nom.trim())return;
-  try{
-    await saveModele({nom:nom.trim(),repas:filled.map(m=>({name:m.name,grammes:m.grammes||'',insulin:m.insulin??''})),bonus:document.getElementById('bonus').value.trim()});
-    await refreshModeles();
-    alert('Modèle enregistré.');
-  }catch(e){alert('Erreur : '+e.message)}
-}
-
-async function updateSelectedModele(){
-  const i=document.getElementById('modele-select').value;
-  if(i==='')return;
-  const filled=meals.filter(m=>m.name);
-  if(!filled.length){alert('Ajoutez au moins un aliment avant de mettre à jour le modèle.');return}
-  if(!confirm('Remplacer le modèle « '+modeles[i].nom+' » par les repas actuels ?'))return;
-  try{
-    await updateModele(modeles[i].id,{repas:filled.map(m=>({name:m.name,grammes:m.grammes||'',insulin:m.insulin??''})),bonus:document.getElementById('bonus').value.trim()});
-    await refreshModeles();
-    document.getElementById('modele-select').value=i;
-    alert('Modèle mis à jour.');
-  }catch(e){alert('Erreur : '+e.message)}
-}
-
-async function deleteSelectedModele(){
-  const i=document.getElementById('modele-select').value;
-  if(i==='')return;
-  if(!confirm('Supprimer le modèle « '+modeles[i].nom+' » ?'))return;
-  try{
-    await deleteModele(modeles[i].id);
-    await refreshModeles();
-  }catch(e){alert('Erreur : '+e.message)}
-}
-
-function addMeal(){
-  const m={id:Date.now(),name:'',grammes:'',insulin:''};
-  meals.push(m);
-  document.getElementById('meal-list').appendChild(createMealRow(m));
-  updateTotal();
-}
-
-function removeMeal(id){
-  meals=meals.filter(m=>m.id!==id);
-  const row=document.getElementById('meal-row-'+id);
-  if(row)row.remove();
-  updateTotal();
-}
-
-function renderMeals(){
-  const c=document.getElementById('meal-list');c.innerHTML='';
-  meals.forEach(m=>c.appendChild(createMealRow(m)));
-}
-
-function updateMeal(id,field,val){const m=meals.find(m=>m.id===id);if(m)m[field]=val;updateTotal()}
-
-function updateTotal(){
-  const s=meals.reduce((a,m)=>a+(parseFloat(m.insulin)||0),0);
-  const b=parseFloat(document.getElementById('bonus').value.replace(',','.'))||0;
-  document.getElementById('total-insulin').textContent=(Math.round((s+b)*10)/10)+' U';
-}
-
-function collectData(){
-  const s=meals.reduce((a,m)=>a+(parseFloat(m.insulin)||0),0);
-  const bonusRaw=document.getElementById('bonus').value.trim();
-  const b=parseFloat(bonusRaw.replace(',','.'))||0;
-  const lente = slowEnabled ? (parseFloat(document.getElementById('insuline-lente').value)||0) : 0;
-  return{
-    date: document.getElementById('date').value,
-    heure: document.getElementById('time').value,
-    glycemie: document.getElementById('glycemie').value,
-    tendance: selectedTrend,
-    repas: meals.filter(m=>m.name).map(m=>`${m.name}${m.grammes?' ('+m.grammes+'g)':''}: ${m.insulin||0}U`).join(' | '),
-    bonus: bonusRaw,
-    total_insuline: Math.round((s+b)*10)/10,
-    insuline_lente: lente,
-    activite: document.getElementById('activite').value,
-    notes: document.getElementById('notes').value
-  };
-}
-
-async function submitData(){
-  const btn=document.getElementById('submit-btn');btn.disabled=true;btn.textContent='⏳ Envoi en cours…';
-  try{
-    await saveEntry(collectData());
-    showStatus('ok','✓ Données enregistrées !');btn.textContent='✓ Envoyé !';
-    setTimeout(()=>{btn.textContent='↗ Enregistrer';btn.disabled=false},3000);
-  }catch(e){showStatus('err','✕ Erreur d\'enregistrement : '+e.message);btn.textContent='↗ Enregistrer';btn.disabled=false}
-}
-
-function showStatus(type,msg){const el=document.getElementById('status-msg');el.className='status '+type;el.textContent=msg}
-
-function resetForm(){
-  if(!confirm('Réinitialiser le formulaire ?'))return;
-  meals=[];selectedTrend='';slowEnabled=false;
-  document.getElementById('slow-toggle').className='toggle';
-  document.getElementById('slow-panel').className='slow-panel';
-  ['glycemie','bonus','activite','notes','insuline-lente'].forEach(id=>document.getElementById(id).value='');
-  document.querySelectorAll('.trend-btn').forEach(b=>b.classList.remove('active'));
-  document.getElementById('status-msg').className='status';
-  document.getElementById('meal-list').innerHTML='';
-  updateTotal();addMeal();
-  const now=new Date();const yyyy=now.getFullYear(),mo=String(now.getMonth()+1).padStart(2,'0'),dd=String(now.getDate()).padStart(2,'0');
-  document.getElementById('date').value=yyyy+'-'+mo+'-'+dd;
-  const hh=String(now.getHours()).padStart(2,'0'),mm=String(now.getMinutes()).padStart(2,'0');
-  document.getElementById('time').value=hh+':'+mm;updateSlowTime();
-  goStep(1);
-}
-
-/* === RAPPORT === */
-async function loadReport(){
-  document.getElementById('report-loading').style.display='block';
-  document.getElementById('report-content').style.display='none';
-  document.getElementById('report-error').style.display='none';
-  try{
-    const rows=await fetchEntries();
-    if(!rows.length){showReportErr('Aucune donnée enregistrée.');return}
-    renderReport(rows);
-  }catch(e){showReportErr('Impossible de charger : '+e.message)}
-}
-
-function showReportErr(msg){
-  document.getElementById('report-loading').style.display='none';
-  const el=document.getElementById('report-error');el.className='status err';el.textContent='✕ '+msg;el.style.display='block';
-}
-
-function trendColor(t){
-  if(t==='Forte Baisse'||t==='Forte Hausse')return'#f76f6f';
-  if(t==='Baisse'||t==='Hausse')return'#f7b24f';
-  if(t==='Stable')return'#3ecf8e';
-  return'#7a7f9a';
-}
-
-function trendPill(t){
-  if(!t)return'—';
-  const cls={Stable:'pill-s',Baisse:'pill-b',Hausse:'pill-h','Forte Baisse':'pill-sb','Forte Hausse':'pill-sh'}[t]||'';
-  return`<span class="pill ${cls}">${t}</span>`;
-}
-
-function formatDate(date, heure){
-  if(!date)return'—';
-  let d=String(date).trim();
-  let h=String(heure||'').trim();
-
-  // Nettoyer date longue JS ex: "Sun May 17 2026 00:00:00 GMT+0200..."
-  if(d.match(/^[A-Z][a-z]{2} [A-Z]/)){
-    try{
-      const dt=new Date(d);
-      if(!isNaN(dt)){
-        // Utiliser la date locale pour éviter le décalage UTC
-        const yyyy=dt.getFullYear();
-        const mm=String(dt.getMonth()+1).padStart(2,'0');
-        const dd=String(dt.getDate()).padStart(2,'0');
-        d=yyyy+'-'+mm+'-'+dd;
-      }
-    }catch(e){}
-  }
-
-  // Nettoyer heure longue JS ex: "Sat Dec 30 1899 12:00:00 GMT+..."
-  if(h.match(/^[A-Z][a-z]{2} [A-Z]/)||h.match(/^[A-Z][a-z]{2,} \d/)){
-    try{
-      const dt=new Date(h);
-      if(!isNaN(dt)){
-        const hh=String(dt.getHours()).padStart(2,'0');
-        const mm=String(dt.getMinutes()).padStart(2,'0');
-        h=hh+':'+mm;
-      }
-    }catch(e){h='';}
-  }
-
-  // Garder seulement HH:MM si h contient plus
-  if(h.length>5) h=h.slice(0,5);
-
-  return d+(h?' '+h:'');
-}
-
-function normalizeDateKey(rawDate){
-  if(!rawDate) return '';
-  let d=String(rawDate).trim();
-  if(!d) return '';
-
-  if(d.match(/^\d{4}-\d{2}-\d{2}$/)) return d;
-  if(d.match(/^\d{2}\/\d{2}\/\d{4}$/)){
-    const p=d.split('/');
-    return `${p[2]}-${p[1]}-${p[0]}`;
-  }
-  if(d.match(/^\d{4}\/\d{2}\/\d{2}$/)) return d.replaceAll('/','-');
-
-  try{
-    const dt=new Date(d);
-    if(!isNaN(dt)){
-      const yyyy=dt.getFullYear();
-      const mm=String(dt.getMonth()+1).padStart(2,'0');
-      const dd=String(dt.getDate()).padStart(2,'0');
-      return `${yyyy}-${mm}-${dd}`;
-    }
-  }catch(e){}
-  return '';
-}
-
-function normalizeTime(rawTime){
-  if(!rawTime) return '';
-  let t=String(rawTime).trim();
-  if(!t) return '';
-  if(t.match(/^\d{2}:\d{2}/)) return t.slice(0,5);
-  try{
-    const dt=new Date(t);
-    if(!isNaN(dt)) return `${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
-  }catch(e){}
-  return '';
-}
-
-function humanDateLabel(dateKey){
-  if(!dateKey) return '—';
-  const [y,m,d]=dateKey.split('-').map(n=>parseInt(n,10));
-  const dt=new Date(y,m-1,d);
-  const wd=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'][dt.getDay()];
-  const mn=['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'][dt.getMonth()];
-  return `${wd} ${d} ${mn} ${y}`;
-}
-
-function parseMealText(repas){
-  if(!repas) return [];
-  return String(repas)
-    .split('|')
-    .map(x=>x.trim())
-    .filter(Boolean)
-    .map(item=>{
-      const m=item.match(/^(.*?)(?::\s*([-+]?\d+(?:[\.,]\d+)?)\s*U?)?$/i);
-      if(!m) return {name:item, units:null};
-      const name=(m[1]||'').trim()||item;
-      const rawUnits=(m[2]||'').replace(',','.').trim();
-      const units=rawUnits?parseFloat(rawUnits):null;
-      return {name, units:isNaN(units)?null:units};
-    });
-}
-
-function renderMealBlock(repas, rawBonus, totalInsuline){
-  const meals=parseMealText(repas);
-  const bonusLabel=rawBonus?formatBonusMalus(rawBonus):'';
-  const bonusVal=rawBonus?(parseFloat(String(rawBonus).replace(',','.'))||0):0;
-  if(!meals.length&&!bonusLabel) return '';
-  if(!meals.length&&bonusLabel){
-    return `
-      <div class="meal-report">
-        <div class="meal-list">
-          <div class="meal-row" style="border-color:${bonusVal>0?'rgba(62,207,142,.25)':'rgba(247,111,111,.25)'}">
-            <span class="meal-name" style="color:var(--muted)">${bonusVal>0?'Bonus':'Malus'}</span>
-            <span class="meal-unit" style="color:${bonusVal>0?'var(--green)':'var(--red)'}">${bonusLabel}</span>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-  const total=meals.reduce((a,m)=>a+(m.units||0),0);
-  const grandTotal=Math.round((total+bonusVal)*10)/10;
-
-  const lines=meals.map(m=>`
-    <div class="meal-row">
-      <span class="meal-name">${m.name}</span>
-      <span class="meal-unit">${m.units===null?'-- U':(Math.round(m.units*10)/10)+' U'}</span>
-    </div>
-  `).join('');
-
-  const bonusRow=bonusLabel?`
-    <div class="meal-row" style="border-color:${bonusVal>0?'rgba(62,207,142,.25)':'rgba(247,111,111,.25)'}">
-      <span class="meal-name" style="color:var(--muted)">${bonusVal>0?'Bonus':'Malus'}</span>
-      <span class="meal-unit" style="color:${bonusVal>0?'var(--green)':'var(--red)'}">${bonusLabel}</span>
-    </div>
-  `:
-    '';
-
-  return `
-    <div class="meal-report">
-      <div class="meal-report-hd">
-        <span>Repas detaille</span>
-      </div>
-      <div class="meal-list">${lines}${bonusRow}
-        <div class="meal-row">
-          <span class="meal-name">Total</span>
-          <span class="meal-report-total">${Math.round((totalInsuline||0)*10)/10} U</span>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function formatBonusMalus(rawBonus){
-  const raw=String(rawBonus||'').trim();
-  if(!raw) return '';
-
-  const n=parseFloat(raw.replace(',','.'));
-  if(isNaN(n)||n===0) return '';
-
-  const val=Math.round(Math.abs(n)*10)/10;
-  const txt=String(val);
-  return n>0?`+${txt} bonus`:`-${txt} malus`;
-}
-
-function changeReportDay(step){
-  if(!reportDays.length) return;
-  const next=currentReportDayIndex+step;
-  if(next<0||next>=reportDays.length) return;
-  currentReportDayIndex=next;
-  renderReportDay();
-}
-
-function setupReportSwipe(){
-  const list=document.getElementById('entries-list');
-  if(!list||list.dataset.swipeBound==='1') return;
-  list.dataset.swipeBound='1';
-
-  list.addEventListener('touchstart',e=>{
-    if(!e.touches||!e.touches.length) return;
-    reportSwipeStartX=e.touches[0].clientX;
-    reportSwipeStartY=e.touches[0].clientY;
-  },{passive:true});
-
-  list.addEventListener('touchend',e=>{
-    if(reportSwipeStartX===null||!e.changedTouches||!e.changedTouches.length) return;
-    const deltaX=e.changedTouches[0].clientX-reportSwipeStartX;
-    const deltaY=e.changedTouches[0].clientY-reportSwipeStartY;
-    reportSwipeStartX=null;
-    reportSwipeStartY=null;
-    if(Math.abs(deltaX)<50) return;
-    if(Math.abs(deltaY)>Math.abs(deltaX)*0.6) return;
-    if(deltaX<0) changeReportDay(1);
-    else changeReportDay(-1);
-  },{passive:true});
-}
-
-function renderReportDay(){
-  const list=document.getElementById('entries-list');
-  const dayTitle=document.getElementById('day-title');
-  const daySubtitle=document.getElementById('day-subtitle');
-  const prevBtn=document.getElementById('day-prev');
-  const nextBtn=document.getElementById('day-next');
-
-  list.innerHTML='';
-  if(!reportDays.length){
-    dayTitle.textContent='—';
-    daySubtitle.textContent='0 entree';
-    prevBtn.disabled=true;
-    nextBtn.disabled=true;
-    return;
-  }
-
-  const day=reportDays[currentReportDayIndex];
-  dayTitle.textContent=humanDateLabel(day.date);
-  daySubtitle.textContent=`${day.entries.length} ${day.entries.length>1?'entrees':'entree'}`;
-  prevBtn.disabled=currentReportDayIndex===0;
-  nextBtn.disabled=currentReportDayIndex===reportDays.length-1;
-
-  day.entries.forEach((r,i)=>{
-    const div=document.createElement('div');
-    div.style.cssText='border-bottom:1px solid var(--border);padding:.85rem 0;'+(i===day.entries.length-1?'border-bottom:none;':'');
-    const bonusVal=parseFloat(String(r.bonus||'').replace(',','.'))||0;
-    const mealItems=parseMealText(r.repas);
-    const mealSum=mealItems.reduce((a,m)=>a+(m.units||0),0);
-    const computedIns=Math.round((mealSum+bonusVal)*10)/10;
-    const displayIns=computedIns>0?computedIns:(r.insuline>0?r.insuline:0);
-    const hasIns=displayIns>0;
-    const insStr=hasIns?(displayIns+'U'):'—';
-    const lentStr=r.insuline_lente>0?r.insuline_lente+'U':'';
-    const arrows={'Forte Baisse':'↓↓','Baisse':'↓','Stable':'→','Hausse':'↑','Forte Hausse':'↑↑'}[r.tendance]||'';
-    div.innerHTML=`
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.4rem">
-        <span style="font-family:'DM Mono',monospace;font-size:13px;color:var(--muted)">${r.heure||'--:--'}</span>
-      </div>
-      <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:.35rem">
-        <span style="font-family:'DM Mono',monospace;font-size:28px;font-weight:600;color:var(--text)">${r.glycemie||'—'}</span>
-        <span style="font-size:12px;color:var(--muted)">mg/dL</span>
-        ${arrows?`<span title="${r.tendance}" style="font-size:24px;font-weight:600;color:${trendColor(r.tendance)}">${arrows}</span>`:''}
-        <span style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;font-size:13px;line-height:1.5;color:var(--purple);white-space:nowrap">
-          <span>💉 ${insStr}&#8239;Apidra</span>
-          ${lentStr?`<span>🌙 ${lentStr}&#8239;Toujeo</span>`:''}
-        </span>
-      </div>
-      ${renderMealBlock(r.repas,r.bonus,r.insuline)}
-      ${r.activite?`<div style="font-size:12px;color:var(--muted);margin-bottom:.25rem">🏃 ${r.activite}</div>`:''}
-      ${r.notes?`<div style="font-size:12px;color:var(--hint);font-style:italic">📝 ${r.notes}</div>`:''}
-    `;
-    list.appendChild(div);
-  });
-
-  list.classList.remove('swipe-anim');
-  void list.offsetWidth;
-  list.classList.add('swipe-anim');
-}
-
-function renderReport(rows){
-  const data=rows.map(r=>({
-    date:String(r['Date']||r['date']||''),
-    heure:String(r['Heure']||r['heure']||''),
-    glycemie:parseFloat(r['Glycémie (mg/dL)']||r['glycemie']||r['Glycemie']||0),
-    tendance:String(r['Tendance']||r['tendance']||''),
-    insuline:parseFloat(r['Total insuline (U)']||r['total_insuline']||r['Total insuline']||0),
-    bonus:String(r['Bonus/Malus']||r['bonus']||''),
-    insuline_lente:parseFloat(r['Insuline lente (U)']||r['insuline_lente']||0),
-    activite:String(r['Activité']||r['activite']||''),
-    repas:String(r['Repas']||r['repas']||''),
-    notes:String(r['Notes']||r['notes']||'')
-  })).map(r=>({
-    ...r,
-    dateKey:normalizeDateKey(r.date),
-    heure:normalizeTime(r.heure)
-  })).filter(r=>r.dateKey&&r.glycemie>0);
-
-  const gv=data.map(r=>r.glycemie).filter(v=>v>0);
-  const avg=gv.length?Math.round(gv.reduce((a,b)=>a+b,0)/gv.length):'—';
-  document.getElementById('avg-gly').textContent=avg;
-
-  const grouped={};
-  data.forEach(r=>{
-    if(!grouped[r.dateKey]) grouped[r.dateKey]=[];
-    grouped[r.dateKey].push(r);
-  });
-
-  reportDays=Object.keys(grouped).sort().map(d=>({
-    date:d,
-    entries:grouped[d].sort((a,b)=>a.heure.localeCompare(b.heure))
-  }));
-
-  currentReportDayIndex=Math.max(0,reportDays.length-1);
-  renderReportDay();
-  setupReportSwipe();
-
-  document.getElementById('report-loading').style.display='none';
-  document.getElementById('report-content').style.display='block';
-}
-
-let activeRecognition = null;
-
-function startVoiceField(fieldId, btnId){
-  if(!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
-    alert('Reconnaissance vocale non supportée. Utilisez Chrome ou Edge.');
-    return;
-  }
-  const btn=document.getElementById(btnId);
-  const field=document.getElementById(fieldId);
-  if(activeRecognition){activeRecognition.stop();activeRecognition=null;return;}
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  const rec=new SR();
-  rec.lang='fr-FR';
-  rec.continuous=true;
-  rec.interimResults=true;
-  activeRecognition=rec;
-  btn.classList.add('recording');btn.textContent='⏹';
-  const base=field.value;
-  rec.onresult=e=>{
-    let interim='', final='';
-    for(let i=e.resultIndex;i<e.results.length;i++){
-      if(e.results[i].isFinal) final+=e.results[i][0].transcript;
-      else interim+=e.results[i][0].transcript;
-    }
-    field.value=base+(base&&(final||interim)?' ':'')+final+interim;
-  };
-  rec.onerror=e=>{btn.classList.remove('recording');btn.textContent='🎤';activeRecognition=null};
-  rec.onend=()=>{btn.classList.remove('recording');btn.textContent='🎤';activeRecognition=null};
-  rec.start();
-}
-
-function startVoice(id){
-  if(!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
-    alert('Reconnaissance vocale non supportée sur ce navigateur. Utilisez Chrome ou Edge.');
-    return;
-  }
-  const btn=document.getElementById('mic-'+id);
-  // Stop if already recording this mic
-  if(activeRecognition){activeRecognition.stop();activeRecognition=null;return;}
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  const rec=new SR();
-  rec.lang='fr-FR';
-  rec.continuous=false;
-  rec.interimResults=false;
-  activeRecognition=rec;
-  btn.classList.add('recording');
-  btn.textContent='⏹';
-  rec.onresult=e=>{
-    const text=e.results[0][0].transcript;
-    const inp=document.getElementById('meal-name-'+id);
-    inp.value=text;
-    inp.dispatchEvent(new Event('input'));
-  };
-  rec.onerror=e=>{
-    console.error('Speech error',e.error);
-    btn.classList.remove('recording');btn.textContent='🎤';activeRecognition=null;
-  };
-  rec.onend=()=>{
-    btn.classList.remove('recording');btn.textContent='🎤';activeRecognition=null;
-  };
-  rec.start();
-}
-
-let currentStep=1;
-const TOTAL_STEPS=7;
-
-function goStep(n){
-  document.getElementById('step-'+currentStep).classList.remove('active');
-  currentStep=n;
-  document.getElementById('step-'+currentStep).classList.add('active');
-  updateWizardProgress();
-  window.scrollTo({top:0,behavior:'smooth'});
-}
-
-function updateWizardProgress(){
-  const dots=document.getElementById('wizard-dots');
-  if(!dots) return;
-  dots.innerHTML='';
-  for(let i=1;i<=TOTAL_STEPS;i++){
-    const dot=document.createElement('div');
-    dot.className='wizard-step-dot'+(i<currentStep?' done':i===currentStep?' active':'');
-    dots.appendChild(dot);
-  }
-  const lbl=document.getElementById('wizard-label');
-  if(lbl) lbl.textContent='Étape '+currentStep+' / '+TOTAL_STEPS;
-}
-
-init();
-</script>
+<script src="app.js" defer></script>
 </body>
 </html>

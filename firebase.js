@@ -1,0 +1,30 @@
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getFirestore, collection, addDoc, getDocs, deleteDoc, updateDoc, doc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyB-amcZcy8uRgtGKq2ks7ApxqJXaUeTdy0",
+  authDomain: "seafusion-diabete.firebaseapp.com",
+  projectId: "seafusion-diabete",
+  storageBucket: "seafusion-diabete.firebasestorage.app",
+  messagingSenderId: "386840391746",
+  appId: "1:386840391746:web:5616d46bc4ba9a3c28bddb",
+  measurementId: "G-NZDBHVKTT3"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+window.saveEntry = data => addDoc(collection(db, 'entrees'), { ...data, createdAt: serverTimestamp() });
+window.fetchEntries = async () => (await getDocs(collection(db, 'entrees'))).docs.map(d => d.data());
+window.saveModele = data => addDoc(collection(db, 'modeles'), data);
+window.fetchModeles = async () => (await getDocs(collection(db, 'modeles'))).docs.map(d => ({ id: d.id, ...d.data() }));
+window.deleteModele = id => deleteDoc(doc(db, 'modeles', id));
+window.updateModele = (id, data) => updateDoc(doc(db, 'modeles', id), data);
+
+document.getElementById('login-btn').onclick = () =>
+  signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert('Connexion impossible : ' + e.message));
+onAuthStateChanged(auth, user => {
+  document.getElementById('login-screen').style.display = user ? 'none' : 'flex';
+  if (user) refreshModeles();
+});
