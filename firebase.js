@@ -1,5 +1,5 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getFirestore, collection, addDoc, getDocs, deleteDoc, updateDoc, doc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, addDoc, getDocs, deleteDoc, updateDoc, doc, serverTimestamp, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 
 const firebaseConfig = {
@@ -16,7 +16,15 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const auth = getAuth(app);
 window.saveEntry = data => addDoc(collection(db, 'entrees'), { ...data, createdAt: serverTimestamp() });
-window.fetchEntries = async () => (await getDocs(collection(db, 'entrees'))).docs.map(d => d.data());
+window.fetchEntries = async () => (await getDocs(collection(db, 'entrees'))).docs.map(d => ({ ...d.data(), id: d.id }));
+window.deleteEntry = id => deleteDoc(doc(db, 'entrees', id));
+window.deleteEntries = async ids => {
+  if (!Array.isArray(ids) || ids.length === 0) throw new Error('Aucune entrée à supprimer.');
+  if (ids.length > 500) throw new Error('La suppression est limitée à 500 entrées par journée.');
+  const batch = writeBatch(db);
+  ids.forEach(id => batch.delete(doc(db, 'entrees', id)));
+  await batch.commit();
+};
 window.saveModele = data => addDoc(collection(db, 'modeles'), data);
 window.fetchModeles = async () => (await getDocs(collection(db, 'modeles'))).docs.map(d => ({ id: d.id, ...d.data() }));
 window.deleteModele = id => deleteDoc(doc(db, 'modeles', id));

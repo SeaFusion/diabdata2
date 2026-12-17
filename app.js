@@ -229,6 +229,13 @@ function collectData(){
 }
 
 async function submitData(){
+  const glycemie=document.getElementById('glycemie');
+  if(!glycemie.validity.valid){
+    goStep(1);
+    glycemie.focus();
+    glycemie.reportValidity();
+    return;
+  }
   const btn=document.getElementById('submit-btn');btn.disabled=true;btn.textContent='⏳ Envoi en cours…';
   try{
     await saveEntry(collectData());
@@ -257,20 +264,54 @@ function resetForm(){
 }
 
 /* === RAPPORT === */
-async function loadReport(){
+async function loadReport(preferredDate){
   document.getElementById('report-loading').style.display='block';
   document.getElementById('report-content').style.display='none';
   document.getElementById('report-error').style.display='none';
   try{
     const rows=await fetchEntries();
     if(!rows.length){showReportErr('Aucune donnée enregistrée.');return}
-    renderReport(rows);
+    renderReport(rows,preferredDate);
   }catch(e){showReportErr('Impossible de charger : '+e.message)}
 }
 
 function showReportErr(msg){
   document.getElementById('report-loading').style.display='none';
   const el=document.getElementById('report-error');el.className='status err';el.textContent='✕ '+msg;el.style.display='block';
+}
+
+async function deleteReportEntry(entry, button){
+  if(!entry.id){
+    showReportErr('Impossible de supprimer cette entrée : identifiant manquant.');
+    return;
+  }
+  if(!confirm(`Supprimer l’entrée du ${humanDateLabel(entry.dateKey)} à ${entry.heure||'—'} ? Cette action est irréversible.`))return;
+  button.disabled=true;
+  try{
+    await deleteEntry(entry.id);
+    await loadReport(entry.dateKey);
+  }catch(e){
+    button.disabled=false;
+    showReportErr('Suppression impossible : '+e.message);
+  }
+}
+
+async function deleteReportDay(day, button){
+  const entries=day.allEntries||[];
+  if(!entries.length||entries.some(entry=>!entry.id)){
+    showReportErr('Impossible de supprimer cette journée : identifiant manquant.');
+    return;
+  }
+  const label=humanDateLabel(day.date);
+  if(!confirm(`Supprimer les ${entries.length} entrée${entries.length>1?'s':''} du ${label} ? Cette action est irréversible.`))return;
+  button.disabled=true;
+  try{
+    await deleteEntries(entries.map(entry=>entry.id));
+    await loadReport(day.date);
+  }catch(e){
+    button.disabled=false;
+    showReportErr('Suppression impossible : '+e.message);
+  }
 }
 
 function trendColor(t){
@@ -484,6 +525,7 @@ function renderReportDay(){
   const daySubtitle=document.getElementById('day-subtitle');
   const prevBtn=document.getElementById('day-prev');
   const nextBtn=document.getElementById('day-next');
+  const deleteDayBtn=document.getElementById('delete-day-btn');
 
   list.innerHTML='';
   if(!reportDays.length){
@@ -491,6 +533,8 @@ function renderReportDay(){
     daySubtitle.textContent='0 entree';
     prevBtn.disabled=true;
     nextBtn.disabled=true;
+    deleteDayBtn.disabled=true;
+    deleteDayBtn.textContent='Supprimer la journée';
     return;
   }
 
@@ -499,6 +543,9 @@ function renderReportDay(){
   daySubtitle.textContent=`${day.entries.length} ${day.entries.length>1?'entrees':'entree'}`;
   prevBtn.disabled=currentReportDayIndex===0;
   nextBtn.disabled=currentReportDayIndex===reportDays.length-1;
+  deleteDayBtn.disabled=day.allEntries.some(entry=>!entry.id);
+  deleteDayBtn.textContent=`Supprimer la journée (${day.allEntries.length})`;
+  deleteDayBtn.onclick=()=>deleteReportDay(day,deleteDayBtn);
 
   day.entries.forEach((r,i)=>{
     const div=document.createElement('div');
@@ -513,8 +560,9 @@ function renderReportDay(){
     const lentStr=r.insuline_lente>0?r.insuline_lente+'U':'';
     const arrows={'Forte Baisse':'↓↓','Baisse':'↓','Stable':'→','Hausse':'↑','Forte Hausse':'↑↑'}[r.tendance]||'';
     div.innerHTML=`
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.4rem">
+      <div class="report-entry-header">
         <span style="font-family:'DM Mono',monospace;font-size:13px;color:var(--muted)">${r.heure||'--:--'}</span>
+        <button type="button" class="entry-delete-btn" aria-label="Supprimer cette entrée"${r.id?'':' disabled'}>Supprimer</button>
       </div>
       <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:.35rem">
         <span style="font-family:'DM Mono',monospace;font-size:28px;font-weight:600;color:var(--text)">${r.glycemie||'—'}</span>
@@ -529,6 +577,7 @@ function renderReportDay(){
       ${r.activite?`<div style="font-size:12px;color:var(--muted);margin-bottom:.25rem">🏃 ${r.activite}</div>`:''}
       ${r.notes?`<div style="font-size:12px;color:var(--hint);font-style:italic">📝 ${r.notes}</div>`:''}
     `;
+    div.querySelector('.entry-delete-btn').addEventListener('click',event=>deleteReportEntry(r,event.currentTarget));
     list.appendChild(div);
   });
 
@@ -537,8 +586,9 @@ function renderReportDay(){
   list.classList.add('swipe-anim');
 }
 
-function renderReport(rows){
+function renderReport(rows,preferredDate){
   const data=rows.map(r=>({
+    id:String(r.id||''),
     date:String(r['Date']||r['date']||''),
     heure:String(r['Heure']||r['heure']||''),
     glycemie:parseFloat(r['Glycémie (mg/dL)']||r['glycemie']||r['Glycemie']||0),
@@ -553,7 +603,7 @@ function renderReport(rows){
     ...r,
     dateKey:normalizeDateKey(r.date),
     heure:normalizeTime(r.heure)
-  })).filter(r=>r.dateKey&&r.glycemie>0);
+  })).filter(r=>r.dateKey);
 
   const gv=data.map(r=>r.glycemie).filter(v=>v>0);
   const avg=gv.length?Math.round(gv.reduce((a,b)=>a+b,0)/gv.length):'—';
@@ -567,10 +617,12 @@ function renderReport(rows){
 
   reportDays=Object.keys(grouped).sort().map(d=>({
     date:d,
-    entries:grouped[d].sort((a,b)=>a.heure.localeCompare(b.heure))
+    entries:grouped[d].sort((a,b)=>a.heure.localeCompare(b.heure)),
+    allEntries:grouped[d]
   }));
 
-  currentReportDayIndex=Math.max(0,reportDays.length-1);
+  currentReportDayIndex=preferredDate?reportDays.findIndex(day=>day.date===preferredDate):-1;
+  if(currentReportDayIndex<0)currentReportDayIndex=Math.max(0,reportDays.length-1);
   renderReportDay();
   setupReportSwipe();
 

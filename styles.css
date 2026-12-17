@@ -53,6 +53,13 @@ input[type="date"]::-webkit-calendar-picker-indicator,input[type="time"]::-webki
 .modele-bar select{flex:1 1 100%;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;padding:.6rem;min-width:0}
 .modele-btn{flex:1 1 auto;white-space:nowrap;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:.6rem .9rem;cursor:pointer}
 .modele-btn:hover{border-color:var(--accent-border)}
+.modele-manager{flex:1 1 auto;min-width:0}
+.modele-manager summary{display:flex;align-items:center;justify-content:center;list-style:none}
+.modele-manager summary::-webkit-details-marker{display:none}
+.modele-manager summary::after{content:'▾';margin-left:8px}
+.modele-manager[open] summary::after{content:'▴'}
+.modele-manager-actions{display:flex;gap:8px;margin-top:8px}
+.modele-manager-actions .modele-btn{flex:1}
 .total-row{display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border-radius:var(--radius);padding:.75rem 1rem;margin-top:.75rem;border:1px solid var(--border)}
 .total-label{font-size:13px;color:var(--muted)}
 .total-val{font-family:'DM Mono',monospace;font-size:24px;font-weight:500;color:var(--accent)}
@@ -106,6 +113,13 @@ a.hint-link:hover{text-decoration:underline}
 .day-nav-label{text-align:center;line-height:1.25;flex:1;min-width:0}
 .day-nav-label strong{display:block;font-size:15px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .day-nav-label span{display:block;font-size:11px;color:var(--muted)}
+.report-actions{display:flex;justify-content:flex-end;margin-bottom:.75rem}
+.delete-day-btn,.entry-delete-btn{background:var(--red-soft);border:1px solid rgba(247,111,111,.3);border-radius:var(--radius);color:var(--red);font-family:'DM Sans',sans-serif;cursor:pointer;transition:background .15s,border-color .15s}
+.delete-day-btn{font-size:13px;padding:.55rem .8rem}
+.entry-delete-btn{font-size:11px;padding:.3rem .55rem;flex-shrink:0}
+.delete-day-btn:hover,.entry-delete-btn:hover{background:rgba(247,111,111,.18);border-color:rgba(247,111,111,.5)}
+.delete-day-btn:disabled,.entry-delete-btn:disabled{opacity:.4;cursor:not-allowed}
+.report-entry-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.4rem}
 .swipe-hint{text-align:center;font-size:11px;color:var(--hint);margin-bottom:.7rem;user-select:none}
 #entries-list.swipe-anim{animation:swipeIn .2s ease}
 @keyframes swipeIn{from{opacity:.45;transform:translateX(8px)}to{opacity:1;transform:translateX(0)}}
