@@ -56,6 +56,16 @@ function resetApp(app) {
   app.resetForm();
 }
 
+function dateKeyDaysAgo(app, daysAgo) {
+  const date = new app.Date();
+  date.setHours(12, 0, 0, 0);
+  date.setDate(date.getDate() - daysAgo);
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 async function runTests() {
   summary.textContent = 'Tests en cours...';
 
@@ -96,12 +106,19 @@ async function runTests() {
 
     await runCase('Calcul des glucides, bonus et total', () => {
       resetApp(app);
+      assertEqual(doc.getElementById('insulin-ratio').textContent, '8 g/U', 'Le ratio utilise doit etre visible');
+      if (!doc.querySelector('.insulin-estimate-note').textContent.includes('estimations')) {
+        throw new Error('Le calcul automatique doit etre presente comme une estimation.');
+      }
       doc.querySelector('#step-1 .step-next-btn').click();
 
       const name = doc.querySelector('#meal-list .meal-item input[type="text"]');
       const grams = doc.querySelector('#meal-list .meal-item input[type="number"]');
       name.value = 'banane';
       name.dispatchEvent(new app.Event('input', { bubbles: true }));
+      if (!doc.querySelector('#meal-list .carb-hint').textContent.includes('estimation')) {
+        throw new Error('L’indication par aliment doit préciser qu’il s’agit d’une estimation.');
+      }
       grams.value = '100';
       grams.dispatchEvent(new app.Event('input', { bubbles: true }));
 
@@ -117,6 +134,10 @@ async function runTests() {
 
     await runCase('Activite et notes dans la meme etape', () => {
       resetApp(app);
+      doc.getElementById('glycemie').value = '123';
+      doc.querySelector('.trend-btn[data-val="Stable"]').click();
+      doc.getElementById('activite').value = 'Marche 30 min';
+      doc.getElementById('notes').value = '<b>test</b>';
       doc.querySelector('#step-1 .step-next-btn').click();
       doc.querySelector('#step-2 .step-next-btn').click();
       doc.querySelector('#step-3 .step-next-btn').click();
@@ -124,6 +145,11 @@ async function runTests() {
       assertEqual(doc.querySelectorAll('#step-4 #activite, #step-4 #notes').length, 2, 'Activite et notes ne sont pas regroupees');
       doc.querySelector('#step-4 .step-next-btn').click();
       assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 5 / 5', 'Le formulaire ne va pas directement a l’enregistrement');
+      const summary = doc.getElementById('entry-summary');
+      if (!summary.textContent.includes('123 mg/dL') || !summary.textContent.includes('Marche 30 min') || !summary.textContent.includes('<b>test</b>')) {
+        throw new Error('Le récapitulatif doit présenter les valeurs saisies.');
+      }
+      assertEqual(summary.querySelector('b'), null, 'Les notes doivent rester du texte et ne pas etre interpretees comme du HTML');
     });
 
     await runCase('Glycemie valide requise avant enregistrement', async () => {
@@ -170,18 +196,54 @@ async function runTests() {
       app.fetchEntries = async () => [];
       await app.loadReport();
       assertEqual(doc.getElementById('report-error').style.display, 'block', 'Le message sans donnees ne s’affiche pas');
+      if (doc.getElementById('report-content').contains(doc.getElementById('report-period'))) {
+        throw new Error('Le choix de période doit rester accessible si le bilan est vide.');
+      }
 
+      const todayKey = dateKeyDaysAgo(app, 0);
+      const yesterdayKey = dateKeyDaysAgo(app, 1);
+      const tenDaysAgoKey = dateKeyDaysAgo(app, 10);
+      const fortyDaysAgoKey = dateKeyDaysAgo(app, 40);
+      const hundredDaysAgoKey = dateKeyDaysAgo(app, 100);
       let entries = [
-        { id: 'entry-apr1', date: '2026-04-01', heure: '08:00', glycemie: 120, tendance: 'Stable', repas: '', bonus: '', total_insuline: 0 },
-        { id: 'entry-apr2-1', date: '2026-04-02', heure: '09:00', glycemie: 180, tendance: 'Hausse', repas: '', bonus: '', total_insuline: 0 },
-        { id: 'entry-apr2-2', date: '2026-04-02', heure: '12:00', glycemie: 180, tendance: 'Stable', repas: '', bonus: '', total_insuline: 0 },
-        { id: 'entry-apr2-empty', date: '2026-04-02', heure: '13:00', glycemie: 0, tendance: '', repas: '', bonus: '', total_insuline: 0 }
+        { id: 'entry-yesterday', date: yesterdayKey, heure: '08:00', glycemie: 120, tendance: 'Stable', repas: '', bonus: '', total_insuline: 0 },
+        { id: 'entry-today-1', date: todayKey, heure: '09:00', glycemie: 180, tendance: 'Hausse', repas: '', bonus: '', total_insuline: 0 },
+        { id: 'entry-today-empty', date: todayKey, heure: '13:00', glycemie: 0, tendance: '', repas: '', bonus: '', total_insuline: 0 },
+        { id: 'entry-10-days', date: tenDaysAgoKey, heure: '08:00', glycemie: 90, tendance: 'Stable', repas: '', bonus: '', total_insuline: 0 },
+        { id: 'entry-40-days', date: fortyDaysAgoKey, heure: '08:00', glycemie: 210, tendance: 'Stable', repas: '', bonus: '', total_insuline: 0 },
+        { id: 'entry-100-days', date: hundredDaysAgoKey, heure: '08:00', glycemie: 60, tendance: 'Stable', repas: '', bonus: '', total_insuline: 0 }
       ];
       app.fetchEntries = async () => entries;
+      const periodSelect = doc.getElementById('report-period');
+      assertEqual(periodSelect.value, '30', 'La periode par defaut doit etre de 30 jours');
+      assertEqual(Array.from(periodSelect.options).map(option => option.value).join(','), '7,15,30,90', 'Les quatre periodes doivent etre disponibles');
+      assertEqual(periodSelect.getAttribute('aria-label'), 'Période du bilan', 'Le choix de période doit avoir un libelle accessible');
       await app.loadReport();
-      assertEqual(doc.getElementById('avg-gly').textContent, '160', 'La moyenne glycémique est incorrecte');
-      assertEqual(doc.getElementById('day-title').textContent, 'Jeudi 2 avril 2026', 'Le bilan ne selectionne pas le jour le plus recent');
-      assertEqual(doc.getElementById('day-subtitle').textContent, '3 entrees', 'Le bilan doit inclure les entrees sans glycemie pour la suppression par jour');
+      assertEqual(doc.getElementById('avg-gly').textContent, '130', 'La moyenne sur 30 jours est incorrecte');
+      assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(todayKey), 'Le bilan ne selectionne pas le jour le plus recent');
+      assertEqual(doc.getElementById('day-subtitle').textContent, '2 entrees', 'Le bilan doit inclure les entrees sans glycemie pour la suppression par jour');
+
+      periodSelect.value = '7';
+      await app.loadReport();
+      assertEqual(doc.getElementById('avg-gly').textContent, '150', 'La moyenne sur 7 jours est incorrecte');
+      periodSelect.value = '15';
+      await app.loadReport();
+      assertEqual(doc.getElementById('avg-gly').textContent, '130', 'La moyenne sur 15 jours est incorrecte');
+      periodSelect.value = '90';
+      await app.loadReport();
+      assertEqual(doc.getElementById('avg-gly').textContent, '150', 'La moyenne sur 90 jours est incorrecte');
+
+      const allEntries = entries;
+      entries = [allEntries.find(entry => entry.id === 'entry-100-days')];
+      periodSelect.value = '7';
+      await app.loadReport();
+      if (!doc.getElementById('report-error').textContent.includes('7 derniers jours')) {
+        throw new Error('Un bilan vide doit indiquer la periode choisie.');
+      }
+
+      entries = allEntries;
+      periodSelect.value = '30';
+      await app.loadReport();
       assertEqual(doc.querySelector('.swipe-hint').parentElement, doc.getElementById('delete-day-btn').parentElement, 'L’indication de glissement et la corbeille doivent partager une ligne');
       assertEqual(app.getComputedStyle(doc.querySelector('.swipe-hint')).textAlign, 'center', 'L’indication de glissement doit etre centree');
       const dayDeleteIcon = doc.querySelector('.delete-day-trash');
@@ -191,7 +253,7 @@ async function runTests() {
         throw new Error('La corbeille de suppression de la journée doit être plus grande que celles des entrées.');
       }
       doc.getElementById('day-prev').click();
-      assertEqual(doc.getElementById('day-title').textContent, 'Mercredi 1 avril 2026', 'La navigation vers le jour precedent ne fonctionne pas');
+      assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(yesterdayKey), 'La navigation vers le jour precedent ne fonctionne pas');
       doc.getElementById('day-next').click();
 
       let deletedEntryId = '';
@@ -213,16 +275,16 @@ async function runTests() {
       app.confirm = () => true;
       doc.querySelector('#entries-list .entry-delete-btn').click();
       await new Promise(resolve => setTimeout(resolve, 0));
-      assertEqual(deletedEntryId, 'entry-apr2-1', 'La suppression individuelle vise la mauvaise entree');
-      assertEqual(doc.getElementById('day-title').textContent, 'Jeudi 2 avril 2026', 'Le bilan doit rester sur le jour consulte apres une suppression');
+      assertEqual(deletedEntryId, 'entry-today-1', 'La suppression individuelle vise la mauvaise entree');
+      assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(todayKey), 'Le bilan doit rester sur le jour consulte apres une suppression');
       assertEqual(doc.getElementById('delete-day-btn').textContent, '🗑', 'Le bouton de suppression de la journée doit contenir seulement la corbeille');
       assertEqual(doc.querySelectorAll('#delete-day-btn .delete-day-arrow').length, 0, 'La flèche ne doit plus apparaitre');
-      assertEqual(doc.getElementById('delete-day-btn').getAttribute('aria-label'), 'Supprimer les 2 entrées du Jeudi 2 avril 2026', 'Le bouton discret doit conserver son libelle accessible');
+      assertEqual(doc.getElementById('delete-day-btn').getAttribute('aria-label'), `Supprimer l’entrée du ${app.humanDateLabel(todayKey)}`, 'Le bouton discret doit conserver son libelle accessible');
 
       doc.getElementById('delete-day-btn').click();
       await new Promise(resolve => setTimeout(resolve, 0));
-      assertEqual(deletedDayIds.join(','), 'entry-apr2-2,entry-apr2-empty', 'La suppression journaliere doit inclure toutes les entrees du jour');
-      assertEqual(doc.getElementById('day-title').textContent, 'Mercredi 1 avril 2026', 'Le bilan doit revenir au jour precedent apres suppression de toute la journee');
+      assertEqual(deletedDayIds.join(','), 'entry-today-empty', 'La suppression journaliere doit inclure toutes les entrees du jour');
+      assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(yesterdayKey), 'Le bilan doit revenir au jour precedent apres suppression de toute la journee');
     });
   } catch (error) {
     failed++;

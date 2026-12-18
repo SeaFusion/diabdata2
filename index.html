@@ -72,6 +72,7 @@
     <div class="step-panel" id="step-2">
       <div class="card">
         <div class="card-title"><span class="dot"></span> Repas & insuline rapide</div>
+        <p class="insulin-estimate-note">Les doses automatiques sont des estimations basées sur le ratio de référence <strong id="insulin-ratio">8 g/U</strong>. Vérifiez selon votre prescription ; les doses restent modifiables.</p>
         <div class="modele-bar">
           <select id="modele-select"><option value="">— Choisir un modèle —</option></select>
           <button class="modele-btn" onclick="applyModele()">Appliquer</button>
@@ -154,7 +155,9 @@
     <!-- Étape 5 : Enregistrement -->
     <div class="step-panel" id="step-5">
       <div class="card">
-        <div class="card-title"><span class="dot"></span> Firebase Firestore</div>
+        <div class="card-title"><span class="dot"></span> Vérifier et enregistrer</div>
+        <p class="hint">Vérifiez les informations avant d’enregistrer.</p>
+        <dl id="entry-summary" class="entry-summary" aria-live="polite"></dl>
         <div id="status-msg" class="status"></div>
         <button class="submit-btn" id="submit-btn" onclick="submitData()">↗ Enregistrer</button>
         <button class="reset-btn" onclick="resetForm()">Réinitialiser le formulaire</button>
@@ -170,14 +173,23 @@
     <div id="report-loading" class="loading" style="display:none">Chargement des données…</div>
     <div id="report-error" class="status err" style="margin-bottom:1rem"></div>
 
-    <div id="report-content" style="display:none">
-      <div class="card" style="text-align:center;padding:1.5rem">
-        <div class="sc-title" style="justify-content:center">Moyenne glycémie</div>
-        <span id="avg-gly" style="font-family:'DM Mono',monospace;font-size:48px;font-weight:600;color:var(--accent)">—</span>
-        <span style="font-size:14px;color:var(--muted);margin-left:6px">mg/dL</span>
+    <div class="card" style="text-align:center;padding:1.5rem">
+      <div class="report-average-heading">
+        <div class="sc-title">Moyenne glycémie</div>
+        <select id="report-period" class="report-period-select" aria-label="Période du bilan" onchange="loadReport()">
+          <option value="7">7 jours</option>
+          <option value="15">15 jours</option>
+          <option value="30" selected>30 jours</option>
+          <option value="90">90 jours</option>
+        </select>
       </div>
+      <span id="avg-gly" style="font-family:'DM Mono',monospace;font-size:48px;font-weight:600;color:var(--accent)">—</span>
+      <span style="font-size:14px;color:var(--muted);margin-left:6px">mg/dL</span>
+    </div>
+
+    <div id="report-content" style="display:none">
       <div class="card">
-        <div class="sc-title"><span class="dot"></span> Dernières entrées</div>
+        <div class="sc-title report-entries-title"><span class="dot"></span> Dernières entrées</div>
         <div class="day-nav">
           <button class="day-nav-btn" id="day-prev" onclick="changeReportDay(-1)" title="Jour précédent">‹</button>
           <div class="day-nav-label">

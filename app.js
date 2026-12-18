@@ -1,5 +1,6 @@
 let selectedTrend='', meals=[], slowEnabled=false, chartGly=null, chartIns=null;
 let reportDays=[], currentReportDayIndex=0, reportSwipeStartX=null, reportSwipeStartY=null;
+const CARBS_PER_UNIT=8;
 
 function switchTab(name, btn) {
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
@@ -16,6 +17,7 @@ function init() {
   document.getElementById('date').value=yyyy+'-'+mo+'-'+dd;
   const hh=String(now.getHours()).padStart(2,'0'), mm=String(now.getMinutes()).padStart(2,'0');
   document.getElementById('time').value=hh+':'+mm;
+  document.getElementById('insulin-ratio').textContent=CARBS_PER_UNIT+' g/U';
   updateSlowTime(); addMeal();
   updateWizardProgress();
 }
@@ -52,7 +54,7 @@ function createMealRow(m){
   function recalcInsulin(){
     const g=parseFloat(grmInput.value);
     if(carbsPer100!==null && g>0){
-      const units=Math.round(carbsPer100*g/100/8);
+      const units=Math.round(carbsPer100*g/100/CARBS_PER_UNIT);
       insInput.value=units;
       updateMeal(m.id,'insulin',units);
       updateTotal();
@@ -66,8 +68,8 @@ function createMealRow(m){
       const match=lookupCarbs(q);
       if(match){
         carbsPer100=match[1];
-        const ins=Math.round(match[1]/8*10)/10;
-        carbHint.textContent='\uD83C\uDF3E '+match[1]+'g gluc./100g \u2192 ~'+ins+'U';
+        const ins=Math.round(match[1]/CARBS_PER_UNIT*10)/10;
+        carbHint.textContent='\uD83C\uDF3E '+match[1]+'g gluc./100g \u2192 estimation ~'+ins+' U';
         carbHint.style.color='var(--amber)';
         recalcInsulin();
       } else {
@@ -228,6 +230,37 @@ function collectData(){
   };
 }
 
+function renderEntrySummary(){
+  const data=collectData();
+  const glycemie=data.glycemie?`${data.glycemie} mg/dL`:'Non renseignée';
+  const lente=slowEnabled
+    ? (document.getElementById('insuline-lente').value?`${data.insuline_lente} U`:'Dose non renseignée')
+    : 'Non déclarée';
+  const rows=[
+    ['Date & heure',[data.date,data.heure].filter(Boolean).join(' ')||'Non renseignées'],
+    ['Glycémie',`${glycemie}${data.tendance?' · '+data.tendance:''}`],
+    ['Repas',data.repas||'Aucun repas saisi'],
+    ['Insuline rapide',data.total_insuline+' U'],
+    ['Bonus / malus',data.bonus||'Aucun'],
+    ['Insuline lente',lente],
+    ['Activité',data.activite||'Aucune activité saisie'],
+    ['Notes',data.notes||'Aucune note']
+  ];
+  const summary=document.getElementById('entry-summary');
+  summary.textContent='';
+  rows.forEach(([label,value])=>{
+    const row=document.createElement('div');
+    row.className='entry-summary-row';
+    const term=document.createElement('dt');
+    term.textContent=label;
+    const description=document.createElement('dd');
+    description.textContent=value;
+    row.appendChild(term);
+    row.appendChild(description);
+    summary.appendChild(row);
+  });
+}
+
 async function submitData(){
   const glycemie=document.getElementById('glycemie');
   if(!glycemie.validity.valid){
@@ -264,14 +297,24 @@ function resetForm(){
 }
 
 /* === RAPPORT === */
+function getReportPeriodDays(){
+  const days=Number(document.getElementById('report-period').value);
+  if(![7,15,30,90].includes(days)) throw new Error('Période de bilan invalide.');
+  return days;
+}
+
 async function loadReport(preferredDate){
   document.getElementById('report-loading').style.display='block';
   document.getElementById('report-content').style.display='none';
   document.getElementById('report-error').style.display='none';
+  document.getElementById('avg-gly').textContent='—';
   try{
+    const periodDays=getReportPeriodDays();
     const rows=await fetchEntries();
     if(!rows.length){showReportErr('Aucune donnée enregistrée.');return}
-    renderReport(rows,preferredDate);
+    if(!renderReport(rows,preferredDate,periodDays)){
+      showReportErr(`Aucune entrée sur les ${periodDays} derniers jours.`);
+    }
   }catch(e){showReportErr('Impossible de charger : '+e.message)}
 }
 
@@ -386,6 +429,13 @@ function normalizeDateKey(rawDate){
     }
   }catch(e){}
   return '';
+}
+
+function localDateKey(date){
+  const yyyy=date.getFullYear();
+  const mm=String(date.getMonth()+1).padStart(2,'0');
+  const dd=String(date.getDate()).padStart(2,'0');
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 function normalizeTime(rawTime){
@@ -545,7 +595,9 @@ function renderReportDay(){
   prevBtn.disabled=currentReportDayIndex===0;
   nextBtn.disabled=currentReportDayIndex===reportDays.length-1;
   deleteDayBtn.disabled=day.allEntries.some(entry=>!entry.id);
-  const dayDeleteLabel=`Supprimer les ${day.allEntries.length} entrées du ${humanDateLabel(day.date)}`;
+  const dayDeleteLabel=day.allEntries.length===1
+    ? `Supprimer l’entrée du ${humanDateLabel(day.date)}`
+    : `Supprimer les ${day.allEntries.length} entrées du ${humanDateLabel(day.date)}`;
   deleteDayBtn.setAttribute('aria-label',dayDeleteLabel);
   deleteDayBtn.title=dayDeleteLabel;
   deleteDayBtn.onclick=()=>deleteReportDay(day,deleteDayBtn);
@@ -593,7 +645,13 @@ function renderReportDay(){
   list.classList.add('swipe-anim');
 }
 
-function renderReport(rows,preferredDate){
+function renderReport(rows,preferredDate,periodDays){
+  const today=new Date();
+  today.setHours(0,0,0,0);
+  const firstDay=new Date(today);
+  firstDay.setDate(firstDay.getDate()-periodDays+1);
+  const firstDayKey=localDateKey(firstDay);
+  const lastDayKey=localDateKey(today);
   const data=rows.map(r=>({
     id:String(r.id||''),
     date:String(r['Date']||r['date']||''),
@@ -610,7 +668,8 @@ function renderReport(rows,preferredDate){
     ...r,
     dateKey:normalizeDateKey(r.date),
     heure:normalizeTime(r.heure)
-  })).filter(r=>r.dateKey);
+  })).filter(r=>r.dateKey&&r.dateKey>=firstDayKey&&r.dateKey<=lastDayKey);
+  if(!data.length)return false;
 
   const gv=data.map(r=>r.glycemie).filter(v=>v>0);
   const avg=gv.length?Math.round(gv.reduce((a,b)=>a+b,0)/gv.length):'—';
@@ -635,6 +694,7 @@ function renderReport(rows,preferredDate){
 
   document.getElementById('report-loading').style.display='none';
   document.getElementById('report-content').style.display='block';
+  return true;
 }
 
 let activeRecognition = null;
@@ -708,6 +768,7 @@ function goStep(n){
   currentStep=n;
   document.getElementById('step-'+currentStep).classList.add('active');
   updateWizardProgress();
+  if(n===5) renderEntrySummary();
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
