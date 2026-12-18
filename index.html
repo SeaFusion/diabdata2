@@ -18,6 +18,7 @@
   <header>
     <div class="logo">🩺</div>
     <h1>Seafusion Diabète <span>Journal de glycémie</span></h1>
+    <button type="button" class="refresh-icon reset-icon visible" id="reset-icon" onclick="resetForm()" aria-label="Réinitialiser le formulaire" title="Réinitialiser le formulaire">↺</button>
     <button class="refresh-icon" id="refresh-icon" onclick="loadReport()" title="Actualiser">🔄</button>
   </header>
 
@@ -33,6 +34,7 @@
       <div class="wizard-steps" id="wizard-dots"></div>
       <span class="wizard-label" id="wizard-label">Étape 1 / 5</span>
     </div>
+    <div id="status-msg" class="status" role="status" aria-live="polite"></div>
 
     <!-- Étape 1 : Date & Heure -->
     <div class="step-panel active" id="step-1">
@@ -64,12 +66,36 @@
         </div>
       </div>
       <div class="step-nav">
+        <button type="button" class="step-save-btn" id="quick-submit-btn" onclick="submitData(true)">↗ Enregistrer</button>
         <button class="step-next-btn" onclick="goStep(2)">Suivant →</button>
       </div>
     </div>
 
-    <!-- Étape 2 : Repas & insuline rapide -->
+    <!-- Étape 2 : Activité physique et notes -->
     <div class="step-panel" id="step-2">
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> Activité physique</div>
+        <div style="display:flex;gap:8px;align-items:flex-start">
+          <div class="field" style="flex:1"><input type="text" id="activite" placeholder="ex : 30 min de vélo, marche 1h…"></div>
+          <button class="mic-btn" id="mic-activite" onclick="startVoiceField('activite','mic-activite')" title="Dicter" style="margin-top:0;height:38px;width:38px">🎤</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> Notes libres</div>
+        <div style="display:flex;gap:8px;align-items:flex-start">
+          <div class="field" style="flex:1"><textarea id="notes" placeholder="Observations, contexte, ressenti…"></textarea></div>
+          <button class="mic-btn" id="mic-notes" onclick="startVoiceField('notes','mic-notes')" title="Dicter" style="height:38px;width:38px">🎤</button>
+        </div>
+      </div>
+      <div class="step-nav step-activity-nav">
+        <button class="step-back-btn" onclick="goStep(1)">← Retour</button>
+        <button type="button" class="step-save-btn" id="activity-submit-btn" onclick="submitData(true)">↗ Enregistrer</button>
+        <button class="step-next-btn" onclick="goStep(3)">Suivant →</button>
+      </div>
+    </div>
+
+    <!-- Étape 3 : Repas & insuline rapide -->
+    <div class="step-panel" id="step-3">
       <div class="card">
         <div class="card-title"><span class="dot"></span> Repas & insuline rapide</div>
         <p class="insulin-estimate-note">Doses automatiques : ratio de référence <strong id="insulin-ratio">8 g/U</strong>.</p>
@@ -84,7 +110,37 @@
             </div>
           </details>
         </div>
-        <div class="meal-header"><span>Aliment</span><span></span><span></span></div>
+        <div class="quick-foods">
+          <div class="quick-foods-title">Composer rapidement</div>
+          <label for="quick-food-search">Rechercher un aliment</label>
+          <div class="quick-food-search-row">
+            <input type="text" id="quick-food-search" placeholder="ex : riz, pomme…" oninput="renderQuickFoods()">
+            <button type="button" class="mic-btn" id="mic-quick-food" onclick="startVoiceField('quick-food-search','mic-quick-food',true)" aria-label="Dicter un aliment à rechercher" title="Dicter un aliment">🎤</button>
+          </div>
+          <div id="quick-food-label" class="quick-food-label"></div>
+          <div id="quick-food-list" class="quick-food-list"></div>
+          <p id="quick-food-status" class="hint" role="status"></p>
+          <details class="custom-food-manager" id="custom-food-manager" ontoggle="prefillCustomFood()">
+            <summary>+ Aliment personnalisé</summary>
+            <form id="custom-food-form" onsubmit="saveCustomFood(event)">
+              <label for="custom-food-name">Nom</label>
+              <input id="custom-food-name" type="text" maxlength="80" placeholder="ex : sushi bytel" required>
+              <label for="custom-food-portion">Portion habituelle</label>
+              <input id="custom-food-portion" type="text" maxlength="100" placeholder="ex : une boîte de 8 pièces" required>
+              <label for="custom-food-dose">Dose connue pour cette portion (U)</label>
+              <input id="custom-food-dose" type="number" min="0" step="any" placeholder="ex : 4" required>
+              <p class="hint">Dose fixe pour cette portion, à vérifier à chaque utilisation ; elle ne s’adapte pas au poids.</p>
+              <div class="custom-food-actions">
+                <button type="submit" class="modele-btn" id="custom-food-save" disabled>Enregistrer l’aliment</button>
+                <button type="button" class="modele-btn" id="custom-food-cancel" onclick="resetCustomFoodForm()" hidden>Annuler</button>
+              </div>
+            </form>
+            <div id="custom-food-items"></div>
+          </details>
+          <p id="custom-food-status" class="hint" role="status"></p>
+          <button type="button" class="modele-btn" id="custom-food-retry" onclick="loadCustomFoods()" hidden>Réessayer le chargement</button>
+        </div>
+        <div class="meal-header"><span>Aliment</span><span></span></div>
         <div id="meal-list"></div>
         <button class="add-meal-btn" onclick="addMeal()">+ Ajouter un aliment</button>
         <button class="add-meal-btn" onclick="saveAsModele()">💾 Enregistrer ce repas comme modèle</button>
@@ -102,13 +158,13 @@
         </div>
       </div>
       <div class="step-nav">
-        <button class="step-back-btn" onclick="goStep(1)">← Retour</button>
-        <button class="step-next-btn" onclick="goStep(3)">Suivant →</button>
+        <button class="step-back-btn" onclick="goStep(2)">← Retour</button>
+        <button class="step-next-btn" onclick="goStep(4)">Suivant →</button>
       </div>
     </div>
 
-    <!-- Étape 3 : Insuline lente -->
-    <div class="step-panel" id="step-3">
+    <!-- Étape 4 : Insuline lente -->
+    <div class="step-panel" id="step-4">
       <div class="card">
         <div class="card-title"><span class="dot"></span> Insuline lente <span class="badge">🌙 1× / jour — soir</span></div>
         <div class="toggle-row" onclick="toggleSlow()">
@@ -125,28 +181,6 @@
         </div>
       </div>
       <div class="step-nav">
-        <button class="step-back-btn" onclick="goStep(2)">← Retour</button>
-        <button class="step-next-btn" onclick="goStep(4)">Suivant →</button>
-      </div>
-    </div>
-
-    <!-- Étape 4 : Activité physique et notes -->
-    <div class="step-panel" id="step-4">
-      <div class="card">
-        <div class="card-title"><span class="dot"></span> Activité physique</div>
-        <div style="display:flex;gap:8px;align-items:flex-start">
-          <div class="field" style="flex:1"><input type="text" id="activite" placeholder="ex : 30 min de vélo, marche 1h…"></div>
-          <button class="mic-btn" id="mic-activite" onclick="startVoiceField('activite','mic-activite')" title="Dicter" style="margin-top:0;height:38px;width:38px">🎤</button>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-title"><span class="dot"></span> Notes libres</div>
-        <div style="display:flex;gap:8px;align-items:flex-start">
-          <div class="field" style="flex:1"><textarea id="notes" placeholder="Observations, contexte, ressenti…"></textarea></div>
-          <button class="mic-btn" id="mic-notes" onclick="startVoiceField('notes','mic-notes')" title="Dicter" style="height:38px;width:38px">🎤</button>
-        </div>
-      </div>
-      <div class="step-nav">
         <button class="step-back-btn" onclick="goStep(3)">← Retour</button>
         <button class="step-next-btn" onclick="goStep(5)">Suivant →</button>
       </div>
@@ -158,7 +192,6 @@
         <div class="card-title"><span class="dot"></span> Vérifier et enregistrer</div>
         <p class="hint">Vérifiez les informations avant d’enregistrer.</p>
         <dl id="entry-summary" class="entry-summary" aria-live="polite"></dl>
-        <div id="status-msg" class="status"></div>
         <button class="submit-btn" id="submit-btn" onclick="submitData()">↗ Enregistrer</button>
         <button class="reset-btn" onclick="resetForm()">Réinitialiser le formulaire</button>
       </div>

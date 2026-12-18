@@ -1,5 +1,5 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getFirestore, collection, addDoc, getDocs, deleteDoc, updateDoc, doc, serverTimestamp, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, addDoc, getDocs, deleteDoc, updateDoc, setDoc, doc, serverTimestamp, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 
 const firebaseConfig = {
@@ -29,10 +29,24 @@ window.saveModele = data => addDoc(collection(db, 'modeles'), data);
 window.fetchModeles = async () => (await getDocs(collection(db, 'modeles'))).docs.map(d => ({ id: d.id, ...d.data() }));
 window.deleteModele = id => deleteDoc(doc(db, 'modeles', id));
 window.updateModele = (id, data) => updateDoc(doc(db, 'modeles', id), data);
+function customFoodsCollection() {
+  if (!auth.currentUser) throw new Error('Connectez-vous pour gérer vos aliments personnalisés.');
+  return collection(db, 'users', auth.currentUser.uid, 'alimentsPersonnalises');
+}
+window.fetchCustomFoods = async () => (await getDocs(customFoodsCollection())).docs.map(d => ({ id: d.id, ...d.data() }));
+window.persistCustomFood = (id, data) => setDoc(doc(customFoodsCollection(), id), data);
+window.removeCustomFood = id => deleteDoc(doc(customFoodsCollection(), id));
 
 document.getElementById('login-btn').onclick = () =>
   signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert('Connexion impossible : ' + e.message));
 onAuthStateChanged(auth, user => {
   document.getElementById('login-screen').style.display = user ? 'none' : 'flex';
-  if (user) refreshModeles();
+  if (user) {
+    refreshModeles();
+    loadRecentFoods();
+    loadCustomFoods();
+  } else {
+    clearRecentFoods();
+    clearCustomFoods();
+  }
 });

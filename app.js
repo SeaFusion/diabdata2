@@ -1,6 +1,13 @@
 let selectedTrend='', meals=[], slowEnabled=false, chartGly=null, chartIns=null;
 let reportDays=[], currentReportDayIndex=0, reportSwipeStartX=null, reportSwipeStartY=null;
 const CARBS_PER_UNIT=8;
+const QUICK_FOOD_DEFAULTS=['pain blanc','riz blanc cuit','pates cuites','pomme de terre','banane','yaourt nature'];
+let recentFoods=[], recentFoodsLoadId=0, lastMealId=0;
+let customFoods=[], customFoodsLoadId=0, customFoodsReady=false, customFoodsBusy=false, editingCustomFoodId=null;
+
+function normalizeFoodName(name){
+  return name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ');
+}
 
 function switchTab(name, btn) {
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
@@ -8,6 +15,7 @@ function switchTab(name, btn) {
   btn.classList.add('active');
   document.getElementById('tab-'+name).classList.add('active');
   document.getElementById('refresh-icon').classList.toggle('visible',name==='rapport');
+  document.getElementById('reset-icon').classList.toggle('visible',name==='saisie');
   if (name==='rapport') loadReport();
 }
 
@@ -18,7 +26,7 @@ function init() {
   const hh=String(now.getHours()).padStart(2,'0'), mm=String(now.getMinutes()).padStart(2,'0');
   document.getElementById('time').value=hh+':'+mm;
   document.getElementById('insulin-ratio').textContent=CARBS_PER_UNIT+' g/U';
-  updateSlowTime(); addMeal();
+  updateSlowTime(); addMeal(); renderQuickFoods();
   updateWizardProgress();
 }
 
@@ -26,17 +34,292 @@ function updateSlowTime(){document.getElementById('slow-time-display').textConte
 function toggleSlow(){slowEnabled=!slowEnabled;document.getElementById('slow-toggle').className='toggle'+(slowEnabled?' on':'');document.getElementById('slow-panel').className='slow-panel'+(slowEnabled?' visible':'')}
 function selectTrend(btn){document.querySelectorAll('.trend-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');selectedTrend=btn.dataset.val}
 
-function lookupCarbs(query){
+function lookupCarbs(query,exactOnly=false){
   const q=query.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
   if(q.length<2) return null;
   const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  let match=FOODS_DB.find(([n])=>norm(n).startsWith(q));
+  let match=FOODS_DB.find(([n])=>norm(n)===q);
+  if(exactOnly) return match||null;
+  if(!match) match=FOODS_DB.find(([n])=>norm(n).startsWith(q));
   if(!match) match=FOODS_DB.find(([n])=>norm(n).includes(q));
   if(!match){
     const words=q.split(' ').filter(Boolean);
     match=FOODS_DB.find(([n])=>words.every(w=>norm(n).includes(w)));
   }
   return match||null;
+}
+
+function rememberRecentFoods(names){
+  names.forEach(name=>{
+    const trimmed=name.trim();
+    if(!trimmed)return;
+    recentFoods=recentFoods.filter(item=>item.toLowerCase()!==trimmed.toLowerCase());
+    recentFoods.unshift(trimmed);
+  });
+  recentFoods=recentFoods.slice(0,6);
+  renderQuickFoods();
+}
+
+async function loadRecentFoods(){
+  const loadId=++recentFoodsLoadId;
+  const status=document.getElementById('quick-food-status');
+  status.textContent='Chargement des aliments récents…';
+  try{
+    const rows=await fetchEntries();
+    if(loadId!==recentFoodsLoadId)return;
+    const names=rows.slice().sort((a,b)=>{
+      const aKey=normalizeDateKey(a.date||a.Date)+' '+normalizeTime(a.heure||a.Heure);
+      const bKey=normalizeDateKey(b.date||b.Date)+' '+normalizeTime(b.heure||b.Heure);
+      return bKey.localeCompare(aKey);
+    }).flatMap(row=>parseMealText(row.repas||row.Repas).map(item=>item.name.replace(/\s*\(\s*[\d.,]+\s*g\s*\)$/i,'').replace(/\s*\[portion : [^\]]+\]$/i,'').trim()));
+    const existing=recentFoods.slice();
+    recentFoods=[];
+    rememberRecentFoods(names.reverse().concat(existing.reverse()));
+    status.textContent='';
+  }catch(error){
+    if(loadId!==recentFoodsLoadId)return;
+    console.error('Chargement des aliments récents impossible :',error);
+    status.textContent='Impossible de charger les aliments récents.';
+  }
+}
+
+function clearRecentFoods(){
+  recentFoodsLoadId++;
+  recentFoods=[];
+  document.getElementById('quick-food-status').textContent='';
+  renderQuickFoods();
+}
+
+function renderQuickFoods(){
+  const query=normalizeFoodName(document.getElementById('quick-food-search').value);
+  const list=document.getElementById('quick-food-list');
+  const label=document.getElementById('quick-food-label');
+  const names=query
+    ? customFoods.map(food=>food.name).concat(FOODS_DB.map(([name])=>name)).filter(name=>normalizeFoodName(name).includes(query)).slice(0,8)
+    : customFoods.map(food=>food.name).concat(recentFoods.length?recentFoods:QUICK_FOOD_DEFAULTS);
+  const foods=names.filter((name,index)=>names.findIndex(other=>normalizeFoodName(other)===normalizeFoodName(name))===index);
+  label.textContent=query?'Résultats':customFoods.length?'Vos aliments et suggestions':recentFoods.length?'Récemment dans votre journal':'Suggestions';
+  list.textContent='';
+  foods.forEach(name=>{
+    const custom=customFoods.find(food=>normalizeFoodName(food.name)===normalizeFoodName(name));
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='quick-food-btn';
+    button.textContent='+ '+name;
+    button.setAttribute('aria-label',custom?`Ajouter ${name}, ${custom.portion}, ${custom.dose} unités`:'Ajouter '+name);
+    button.onclick=()=>addQuickFood(name,custom);
+    list.appendChild(button);
+  });
+  if(!foods.length) list.textContent='Aucun aliment trouvé. Vous pouvez le saisir ou l’enregistrer comme aliment personnalisé.';
+}
+
+function addQuickFood(name,custom){
+  let meal=meals.find(m=>!m.name.trim()&&!m.grammes&&m.insulin==='');
+  if(!meal){
+    addMeal();
+    meal=meals[meals.length-1];
+  }
+  const nameInput=document.getElementById('meal-name-'+meal.id);
+  nameInput.value=name;
+  nameInput.dataset.exactFood='true';
+  nameInput.dispatchEvent(new Event('input',{bubbles:true}));
+  delete nameInput.dataset.exactFood;
+  if(custom){
+    meal.portion=custom.portion;
+    nameInput.dataset.customFoodName=name;
+    const row=document.getElementById('meal-row-'+meal.id);
+    const hint=row.querySelector('.carb-hint');
+    hint.textContent=`Portion : ${custom.portion} · dose personnelle à vérifier (non adaptée au poids)`;
+    hint.style.color='var(--amber)';
+    const insulin=document.getElementById('meal-ins-'+meal.id);
+    insulin.value=custom.dose;
+    insulin.dispatchEvent(new Event('input',{bubbles:true}));
+    insulin.focus();
+  }else{
+    document.getElementById('meal-grm-'+meal.id).focus();
+  }
+}
+
+function prefillCustomFood(){
+  const manager=document.getElementById('custom-food-manager');
+  const name=document.getElementById('custom-food-name');
+  if(manager.open&&!editingCustomFoodId&&!name.value.trim()){
+    name.value=document.getElementById('quick-food-search').value.trim();
+  }
+}
+
+function resetCustomFoodForm(){
+  editingCustomFoodId=null;
+  document.getElementById('custom-food-form').reset();
+  document.getElementById('custom-food-name').disabled=false;
+  document.getElementById('custom-food-save').textContent='Enregistrer l’aliment';
+  document.getElementById('custom-food-cancel').hidden=true;
+}
+
+function renderCustomFoodManager(){
+  const list=document.getElementById('custom-food-items');
+  list.textContent='';
+  customFoods.forEach(food=>{
+    const item=document.createElement('div');
+    item.className='custom-food-item';
+    const label=document.createElement('span');
+    label.textContent=`${food.name} · ${food.portion} · ${food.dose} U`;
+    const edit=document.createElement('button');
+    edit.type='button';edit.className='modele-btn';edit.textContent='Modifier';
+    edit.disabled=customFoodsBusy||!customFoodsReady;
+    edit.setAttribute('aria-label','Modifier '+food.name);
+    edit.onclick=()=>editCustomFood(food.id);
+    const remove=document.createElement('button');
+    remove.type='button';remove.className='modele-btn';remove.textContent='Supprimer';
+    remove.disabled=customFoodsBusy||!customFoodsReady;
+    remove.setAttribute('aria-label','Supprimer '+food.name);
+    remove.onclick=()=>deleteCustomFood(food.id);
+    item.append(label,edit,remove);
+    list.appendChild(item);
+  });
+}
+
+function setCustomFoodsBusy(busy){
+  customFoodsBusy=busy;
+  document.getElementById('custom-food-save').disabled=busy||!customFoodsReady;
+  document.getElementById('custom-food-name').disabled=busy||editingCustomFoodId!==null;
+  document.getElementById('custom-food-portion').disabled=busy;
+  document.getElementById('custom-food-dose').disabled=busy;
+  document.getElementById('custom-food-cancel').disabled=busy;
+  renderCustomFoodManager();
+}
+
+function clearCustomFoods(){
+  customFoodsLoadId++;
+  customFoods=[];
+  customFoodsReady=false;
+  customFoodsBusy=false;
+  resetCustomFoodForm();
+  setCustomFoodsBusy(false);
+  document.getElementById('custom-food-retry').hidden=true;
+  document.getElementById('custom-food-status').textContent='';
+  renderCustomFoodManager();
+  renderQuickFoods();
+}
+
+async function loadCustomFoods(){
+  const loadId=++customFoodsLoadId;
+  const status=document.getElementById('custom-food-status');
+  customFoodsReady=false;
+  customFoods=[];
+  resetCustomFoodForm();
+  setCustomFoodsBusy(false);
+  renderQuickFoods();
+  document.getElementById('custom-food-retry').hidden=true;
+  status.textContent='Chargement des aliments personnalisés…';
+  try{
+    const foods=await fetchCustomFoods();
+    if(loadId!==customFoodsLoadId)return;
+    const seen=new Set();
+    foods.forEach(food=>{
+      if(typeof food.id!=='string'||typeof food.name!=='string'||food.name.trim().length<2||
+         /[|:\[\]]/.test(food.name)||lookupCarbs(food.name,true)||
+         typeof food.portion!=='string'||!food.portion.trim()||/[|\[\]]/.test(food.portion)||
+         typeof food.dose!=='number'||!Number.isFinite(food.dose)||food.dose<0||seen.has(normalizeFoodName(food.name))){
+        throw new Error('Données d’aliment personnalisé invalides ou en double.');
+      }
+      seen.add(normalizeFoodName(food.name));
+    });
+    customFoods=foods;
+    customFoodsReady=true;
+    setCustomFoodsBusy(false);
+    status.textContent='';
+    renderCustomFoodManager();
+    renderQuickFoods();
+  }catch(error){
+    if(loadId!==customFoodsLoadId)return;
+    console.error('Chargement des aliments personnalisés impossible :',error);
+    status.textContent='Impossible de charger les aliments personnalisés : '+error.message;
+    document.getElementById('custom-food-retry').hidden=false;
+  }
+}
+
+async function saveCustomFood(event){
+  event.preventDefault();
+  const status=document.getElementById('custom-food-status');
+  if(!customFoodsReady||customFoodsBusy){
+    status.textContent='Chargez vos aliments personnalisés avant de les modifier.';
+    return;
+  }
+  const name=document.getElementById('custom-food-name').value.trim().replace(/\s+/g,' ');
+  const portion=document.getElementById('custom-food-portion').value.trim();
+  const doseInput=document.getElementById('custom-food-dose');
+  const dose=Number(doseInput.value);
+  const key=normalizeFoodName(name);
+  if(name.length<2||!portion||/[|:\[\]]/.test(name)||/[|\[\]]/.test(portion)||doseInput.value===''||!Number.isFinite(dose)||dose<0){
+    status.textContent='Renseignez un nom, une portion et une dose positive ou nulle. Évitez | [ ] et « : » dans le nom.';
+    return;
+  }
+  if(lookupCarbs(name,true)||customFoods.some(food=>normalizeFoodName(food.name)===key&&food.id!==editingCustomFoodId)){
+    status.textContent='Cet aliment existe déjà. Choisissez un autre nom ou modifiez l’aliment personnalisé existant.';
+    return;
+  }
+  const food={name,portion,dose};
+  const loadId=customFoodsLoadId;
+  setCustomFoodsBusy(true);
+  status.textContent='Enregistrement en cours…';
+  try{
+    const id=editingCustomFoodId||encodeURIComponent(key);
+    await persistCustomFood(id,food);
+    if(loadId!==customFoodsLoadId)return;
+    customFoods=customFoods.filter(item=>item.id!==id).concat({id,...food});
+    resetCustomFoodForm();
+    renderCustomFoodManager();
+    renderQuickFoods();
+    status.textContent='Aliment personnalisé enregistré.';
+  }catch(error){
+    if(loadId!==customFoodsLoadId)return;
+    console.error('Enregistrement de l’aliment impossible :',error);
+    status.textContent='Impossible d’enregistrer l’aliment : '+error.message;
+  }finally{
+    if(loadId===customFoodsLoadId)setCustomFoodsBusy(false);
+  }
+}
+
+function editCustomFood(id){
+  const food=customFoods.find(item=>item.id===id);
+  if(!food||!customFoodsReady||customFoodsBusy)return;
+  editingCustomFoodId=id;
+  document.getElementById('custom-food-name').value=food.name;
+  document.getElementById('custom-food-name').disabled=true;
+  document.getElementById('custom-food-portion').value=food.portion;
+  document.getElementById('custom-food-dose').value=food.dose;
+  document.getElementById('custom-food-save').textContent='Enregistrer les modifications';
+  document.getElementById('custom-food-cancel').hidden=false;
+  document.getElementById('custom-food-portion').focus();
+}
+
+async function deleteCustomFood(id){
+  const food=customFoods.find(item=>item.id===id);
+  if(!food||!customFoodsReady||customFoodsBusy||!confirm('Supprimer l’aliment personnalisé « '+food.name+' » ?'))return;
+  const status=document.getElementById('custom-food-status');
+  const loadId=customFoodsLoadId;
+  setCustomFoodsBusy(true);
+  try{
+    await removeCustomFood(id);
+    if(loadId!==customFoodsLoadId)return;
+    customFoods=customFoods.filter(item=>item.id!==id);
+    if(editingCustomFoodId===id)resetCustomFoodForm();
+    renderCustomFoodManager();
+    renderQuickFoods();
+    status.textContent='Aliment personnalisé supprimé.';
+  }catch(error){
+    if(loadId!==customFoodsLoadId)return;
+    console.error('Suppression de l’aliment impossible :',error);
+    status.textContent='Impossible de supprimer l’aliment : '+error.message;
+  }finally{
+    if(loadId===customFoodsLoadId)setCustomFoodsBusy(false);
+  }
+}
+
+function nextMealId(){
+  lastMealId=Math.max(Date.now(),lastMealId+1);
+  return lastMealId;
 }
 
 function createMealRow(m){
@@ -61,23 +344,34 @@ function createMealRow(m){
     }
   }
 
-  nameInput.oninput=()=>{
-    updateMeal(m.id,'name',nameInput.value);
+  function refreshCarbInfo(recalculate,exactOnly=false){
     const q=nameInput.value.trim();
     if(q.length>=2){
-      const match=lookupCarbs(q);
+      const match=lookupCarbs(q,exactOnly);
       if(match){
         carbsPer100=match[1];
         const ins=Math.round(match[1]/CARBS_PER_UNIT*10)/10;
         carbHint.textContent='\uD83C\uDF3E '+match[1]+'g gluc./100g \u2192 estimation ~'+ins+' U';
         carbHint.style.color='var(--amber)';
-        recalcInsulin();
+        if(recalculate)recalcInsulin();
       } else {
         carbsPer100=null;
         carbHint.textContent='glucides inconnus';
         carbHint.style.color='var(--hint)';
       }
     } else {carbsPer100=null;carbHint.textContent='';}
+  }
+  nameInput.oninput=()=>{
+    const changingCustom=nameInput.dataset.customFoodName&&nameInput.value!==nameInput.dataset.customFoodName;
+    if(changingCustom){
+      delete nameInput.dataset.customFoodName;
+      nameInput.dataset.requireExact='true';
+      delete m.portion;
+      insInput.value='';
+      updateMeal(m.id,'insulin','');
+    }
+    updateMeal(m.id,'name',nameInput.value);
+    refreshCarbInfo(!changingCustom,nameInput.dataset.exactFood==='true'||nameInput.dataset.requireExact==='true');
   };
 
   const grmLabel=document.createElement('label');
@@ -89,15 +383,10 @@ function createMealRow(m){
   grmInput.oninput=()=>{updateMeal(m.id,'grammes',grmInput.value);recalcInsulin();};
 
   const insInput=document.createElement('input');
-  insInput.type='number'; insInput.placeholder='0'; insInput.min='0'; insInput.step='1';
+  insInput.type='number'; insInput.placeholder='0'; insInput.min='0'; insInput.step='any';
   insInput.id='meal-ins-'+m.id; insInput.value=m.insulin;
   insInput.style.textAlign='right';
   insInput.oninput=()=>{updateMeal(m.id,'insulin',insInput.value)};
-
-  const micBtn=document.createElement('button');
-  micBtn.className='mic-btn'; micBtn.id='mic-'+m.id; micBtn.title='Dicter';
-  micBtn.textContent='🎤';
-  micBtn.onclick=()=>startVoice(m.id);
 
   const rmBtn=document.createElement('button');
   rmBtn.className='rm-btn'; rmBtn.textContent='✕';
@@ -116,7 +405,13 @@ function createMealRow(m){
   nameWrapper.appendChild(insLabel);
   nameWrapper.appendChild(insInput);
   d.appendChild(nameWrapper);
-  d.appendChild(micBtn); d.appendChild(rmBtn);
+  d.appendChild(rmBtn);
+  if(m.name)refreshCarbInfo(false,true);
+  if(m.portion){
+    nameInput.dataset.customFoodName=m.name;
+    carbHint.textContent=`Portion : ${m.portion} · dose personnelle à vérifier (non adaptée au poids)`;
+    carbHint.style.color='var(--amber)';
+  }
   return d;
 }
 
@@ -134,8 +429,8 @@ function applyModele(){
   const modele=modeles[i];
   meals=[];
   document.getElementById('meal-list').innerHTML='';
-  (modele.repas||[]).forEach((r,k)=>{
-    const m={id:Date.now()+k,name:r.name,grammes:r.grammes||'',insulin:r.insulin??''};
+  (modele.repas||[]).forEach(r=>{
+    const m={id:nextMealId(),name:r.name,grammes:r.grammes||'',insulin:r.insulin??'',portion:r.portion||''};
     meals.push(m);
     const row=createMealRow(m);
     document.getElementById('meal-list').appendChild(row);
@@ -154,7 +449,7 @@ async function saveAsModele(){
   const nom=prompt('Nom du modèle (ex : Petit-déjeuner habituel) :');
   if(!nom||!nom.trim())return;
   try{
-    await saveModele({nom:nom.trim(),repas:filled.map(m=>({name:m.name,grammes:m.grammes||'',insulin:m.insulin??''})),bonus:document.getElementById('bonus').value.trim()});
+    await saveModele({nom:nom.trim(),repas:filled.map(m=>({name:m.name,grammes:m.grammes||'',insulin:m.insulin??'',portion:m.portion||''})),bonus:document.getElementById('bonus').value.trim()});
     await refreshModeles();
     alert('Modèle enregistré.');
   }catch(e){alert('Erreur : '+e.message)}
@@ -167,7 +462,7 @@ async function updateSelectedModele(){
   if(!filled.length){alert('Ajoutez au moins un aliment avant de mettre à jour le modèle.');return}
   if(!confirm('Remplacer le modèle « '+modeles[i].nom+' » par les repas actuels ?'))return;
   try{
-    await updateModele(modeles[i].id,{repas:filled.map(m=>({name:m.name,grammes:m.grammes||'',insulin:m.insulin??''})),bonus:document.getElementById('bonus').value.trim()});
+    await updateModele(modeles[i].id,{repas:filled.map(m=>({name:m.name,grammes:m.grammes||'',insulin:m.insulin??'',portion:m.portion||''})),bonus:document.getElementById('bonus').value.trim()});
     await refreshModeles();
     document.getElementById('modele-select').value=i;
     alert('Modèle mis à jour.');
@@ -185,7 +480,7 @@ async function deleteSelectedModele(){
 }
 
 function addMeal(){
-  const m={id:Date.now(),name:'',grammes:'',insulin:''};
+  const m={id:nextMealId(),name:'',grammes:'',insulin:''};
   meals.push(m);
   document.getElementById('meal-list').appendChild(createMealRow(m));
   updateTotal();
@@ -221,7 +516,7 @@ function collectData(){
     heure: document.getElementById('time').value,
     glycemie: document.getElementById('glycemie').value,
     tendance: selectedTrend,
-    repas: meals.filter(m=>m.name).map(m=>`${m.name}${m.grammes?' ('+m.grammes+'g)':''}: ${m.insulin||0}U`).join(' | '),
+    repas: meals.filter(m=>m.name).map(m=>`${m.name}${m.portion?' [portion : '+m.portion+']':''}${m.grammes?' ('+m.grammes+'g)':''}: ${m.insulin||0}U`).join(' | '),
     bonus: bonusRaw,
     total_insuline: Math.round((s+b)*10)/10,
     insuline_lente: lente,
@@ -272,14 +567,37 @@ function validateGlycemie(){
   return true;
 }
 
-async function submitData(){
-  if(!validateGlycemie()) return;
-  const btn=document.getElementById('submit-btn');btn.disabled=true;btn.textContent='⏳ Envoi en cours…';
+let saveInProgress=false, saveFeedbackTimer=null;
+
+function setSaveButtons(disabled,text){
+  ['quick-submit-btn','activity-submit-btn','submit-btn'].forEach(id=>{
+    const button=document.getElementById(id);
+    button.disabled=disabled;
+    button.textContent=text;
+  });
+}
+
+async function submitData(quick=false){
+  if(saveInProgress||!validateGlycemie()) return;
+  const data=collectData();
+  const hasOtherData=meals.some(m=>m.name.trim()||m.grammes||m.insulin!=='')||
+    data.bonus||slowEnabled||(currentStep===1&&(data.activite.trim()||data.notes.trim()));
+  if(quick&&hasOtherData&&!confirm('D’autres informations ont été saisies. Elles seront aussi enregistrées. Continuer ?'))return;
+  const mealNames=meals.map(m=>m.name);
+  saveInProgress=true;
+  clearTimeout(saveFeedbackTimer);
+  document.getElementById('status-msg').className='status';
+  setSaveButtons(true,'⏳ Envoi en cours…');
   try{
-    await saveEntry(collectData());
-    showStatus('ok','✓ Données enregistrées !');btn.textContent='✓ Envoyé !';
-    setTimeout(()=>{btn.textContent='↗ Enregistrer';btn.disabled=false},3000);
-  }catch(e){showStatus('err','✕ Erreur d\'enregistrement : '+e.message);btn.textContent='↗ Enregistrer';btn.disabled=false}
+    await saveEntry(data);
+    rememberRecentFoods(mealNames);
+    showStatus('ok','✓ Données enregistrées !');
+    setSaveButtons(true,'✓ Envoyé !');
+    saveFeedbackTimer=setTimeout(()=>setSaveButtons(false,'↗ Enregistrer'),3000);
+  }catch(e){
+    showStatus('err','✕ Erreur d\'enregistrement : '+e.message);
+    setSaveButtons(false,'↗ Enregistrer');
+  }finally{saveInProgress=false}
 }
 
 function showStatus(type,msg){const el=document.getElementById('status-msg');el.className='status '+type;el.textContent=msg}
@@ -292,6 +610,8 @@ function resetForm(){
   ['glycemie','bonus','activite','notes','insuline-lente'].forEach(id=>document.getElementById(id).value='');
   document.querySelectorAll('.trend-btn').forEach(b=>b.classList.remove('active'));
   document.getElementById('status-msg').className='status';
+  clearTimeout(saveFeedbackTimer);
+  if(!saveInProgress)setSaveButtons(false,'↗ Enregistrer');
   document.getElementById('meal-list').innerHTML='';
   updateTotal();addMeal();
   const now=new Date();const yyyy=now.getFullYear(),mo=String(now.getMonth()+1).padStart(2,'0'),dd=String(now.getDate()).padStart(2,'0');
@@ -501,7 +821,7 @@ function renderMealBlock(repas, rawBonus, totalInsuline){
 
   const lines=meals.map(m=>`
     <div class="meal-row">
-      <span class="meal-name">${m.name}</span>
+      <span class="meal-name">${m.name.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))}</span>
       <span class="meal-unit">${m.units===null?'-- U':(Math.round(m.units*10)/10)+' U'}</span>
     </div>
   `).join('');
@@ -703,23 +1023,28 @@ function renderReport(rows,preferredDate,periodDays){
 
 let activeRecognition = null;
 
-function startVoiceField(fieldId, btnId){
+function startVoiceField(fieldId, btnId, search=false){
   if(!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
     alert('Reconnaissance vocale non supportée. Utilisez Chrome ou Edge.');
     return;
   }
   const btn=document.getElementById(btnId);
   const field=document.getElementById(fieldId);
-  if(activeRecognition){activeRecognition.stop();activeRecognition=null;return;}
+  if(activeRecognition){activeRecognition.stop();return;}
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   const rec=new SR();
   rec.lang='fr-FR';
-  rec.continuous=true;
-  rec.interimResults=true;
+  rec.continuous=!search;
+  rec.interimResults=!search;
   activeRecognition=rec;
   btn.classList.add('recording');btn.textContent='⏹';
   const base=field.value;
   rec.onresult=e=>{
+    if(search){
+      field.value=e.results[e.resultIndex][0].transcript.trim();
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      return;
+    }
     let interim='', final='';
     for(let i=e.resultIndex;i<e.results.length;i++){
       if(e.results[i].isFinal) final+=e.results[i][0].transcript;
@@ -727,41 +1052,25 @@ function startVoiceField(fieldId, btnId){
     }
     field.value=base+(base&&(final||interim)?' ':'')+final+interim;
   };
-  rec.onerror=e=>{btn.classList.remove('recording');btn.textContent='🎤';activeRecognition=null};
-  rec.onend=()=>{btn.classList.remove('recording');btn.textContent='🎤';activeRecognition=null};
-  rec.start();
-}
-
-function startVoice(id){
-  if(!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
-    alert('Reconnaissance vocale non supportée sur ce navigateur. Utilisez Chrome ou Edge.');
-    return;
-  }
-  const btn=document.getElementById('mic-'+id);
-  // Stop if already recording this mic
-  if(activeRecognition){activeRecognition.stop();activeRecognition=null;return;}
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  const rec=new SR();
-  rec.lang='fr-FR';
-  rec.continuous=false;
-  rec.interimResults=false;
-  activeRecognition=rec;
-  btn.classList.add('recording');
-  btn.textContent='⏹';
-  rec.onresult=e=>{
-    const text=e.results[0][0].transcript;
-    const inp=document.getElementById('meal-name-'+id);
-    inp.value=text;
-    inp.dispatchEvent(new Event('input'));
-  };
   rec.onerror=e=>{
     console.error('Speech error',e.error);
-    btn.classList.remove('recording');btn.textContent='🎤';activeRecognition=null;
+    if(search&&e.error!=='aborted')document.getElementById('quick-food-status').textContent='Dictée indisponible : '+e.error;
+    btn.classList.remove('recording');btn.textContent='🎤';
+    if(activeRecognition===rec)activeRecognition=null;
   };
   rec.onend=()=>{
-    btn.classList.remove('recording');btn.textContent='🎤';activeRecognition=null;
+    btn.classList.remove('recording');btn.textContent='🎤';
+    if(activeRecognition===rec)activeRecognition=null;
   };
-  rec.start();
+  if(search)document.getElementById('quick-food-status').textContent='';
+  try{rec.start()}
+  catch(error){
+    btn.classList.remove('recording');btn.textContent='🎤';
+    if(activeRecognition===rec)activeRecognition=null;
+    console.error('Impossible de démarrer la dictée :',error);
+    if(search)document.getElementById('quick-food-status').textContent='Impossible de démarrer la dictée : '+error.message;
+    else alert('Impossible de démarrer la dictée : '+error.message);
+  }
 }
 
 let currentStep=1;

@@ -112,6 +112,30 @@ async function runTests() {
       assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Le bouton Retour ne revient pas a la premiere etape');
     });
 
+    await runCase('Reinitialisation depuis l’en-tete', async () => {
+      resetApp(app);
+      const button = doc.getElementById('reset-icon');
+      const glycemie = doc.getElementById('glycemie');
+      assertEqual(button.classList.contains('visible'), true, 'La reinitialisation doit etre visible en saisie');
+      glycemie.value = '120';
+      doc.querySelector('#step-1 .step-next-btn').click();
+      app.confirm = () => false;
+      button.click();
+      assertEqual(glycemie.value, '120', 'Annuler la confirmation doit conserver les donnees');
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 2 / 5', 'Annuler doit conserver l’etape actuelle');
+      app.confirm = () => true;
+      button.click();
+      assertEqual(glycemie.value, '', 'Confirmer doit effacer les donnees');
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Confirmer doit revenir a la premiere etape');
+      app.fetchEntries = async () => [];
+      doc.querySelector('.tab[onclick*="rapport"]').click();
+      assertEqual(button.classList.contains('visible'), false, 'La reinitialisation doit etre masquee dans le bilan');
+      assertEqual(doc.getElementById('refresh-icon').classList.contains('visible'), true, 'L’actualisation du bilan doit rester disponible');
+      doc.querySelector('.tab[onclick*="saisie"]').click();
+      assertEqual(button.classList.contains('visible'), true, 'La reinitialisation doit reapparaitre en saisie');
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
     await runCase('Glycemie valide requise pour passer a l’etape suivante', () => {
       resetApp(app);
       const glycemie = doc.getElementById('glycemie');
@@ -134,14 +158,291 @@ async function runTests() {
       }
     });
 
+    await runCase('Enregistrement direct de la glycemie', async () => {
+      resetApp(app);
+      const glycemie = doc.getElementById('glycemie');
+      const quickButton = doc.getElementById('quick-submit-btn');
+      const fullButton = doc.getElementById('submit-btn');
+      const reportValidity = glycemie.reportValidity;
+      let saveCalls = 0;
+      let savedData;
+      let resolveSave;
+      app.saveEntry = data => {
+        saveCalls++;
+        savedData = data;
+        return new Promise(resolve => { resolveSave = resolve; });
+      };
+      glycemie.reportValidity = () => false;
+      quickButton.click();
+      assertEqual(saveCalls, 0, 'Une glycemie vide ne doit pas etre enregistree');
+      glycemie.value = '10';
+      quickButton.click();
+      assertEqual(saveCalls, 0, 'Une glycemie hors limites ne doit pas etre enregistree');
+      glycemie.reportValidity = reportValidity;
+      glycemie.value = '125';
+      doc.querySelector('.trend-btn[data-val="Stable"]').click();
+      quickButton.click();
+      assertEqual(saveCalls, 1, 'Le bouton doit enregistrer depuis la premiere etape');
+      assertEqual(quickButton.disabled, true, 'L’enregistrement direct doit etre bloque pendant l’envoi');
+      assertEqual(doc.getElementById('activity-submit-btn').disabled, true, 'L’enregistrement de l’activite doit aussi etre bloque pendant l’envoi');
+      assertEqual(fullButton.disabled, true, 'L’enregistrement complet doit aussi etre bloque pendant l’envoi');
+      await app.submitData();
+      assertEqual(saveCalls, 1, 'Un second envoi simultane doit etre refuse');
+      resolveSave();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      assertEqual(savedData.glycemie, '125', 'La glycemie doit etre enregistree');
+      assertEqual(savedData.tendance, 'Stable', 'La tendance doit etre conservee');
+      assertEqual(savedData.repas, '', 'Une mesure seule ne doit pas contenir de repas');
+      assertEqual(savedData.total_insuline, 0, 'Une mesure seule ne doit pas contenir de dose rapide');
+      assertEqual(doc.getElementById('status-msg').classList.contains('ok'), true, 'La reussite doit etre visible depuis la saisie');
+      resetApp(app);
+
+      glycemie.value = '125';
+      doc.getElementById('notes').value = 'Note déjà saisie';
+      app.confirm = () => false;
+      await app.submitData(true);
+      assertEqual(saveCalls, 1, 'Annuler doit empecher l’enregistrement des autres donnees');
+      app.confirm = () => true;
+      app.saveEntry = async data => { saveCalls++; savedData = data; };
+      await app.submitData(true);
+      assertEqual(savedData.notes, 'Note déjà saisie', 'Les autres donnees confirmees doivent etre conservees');
+      resetApp(app);
+
+      glycemie.value = '125';
+      app.saveEntry = async () => { throw new Error('test'); };
+      await app.submitData(true);
+      assertEqual(doc.getElementById('status-msg').classList.contains('err'), true, 'Une erreur doit etre visible depuis la saisie');
+      assertEqual(quickButton.disabled, false, 'Une erreur doit permettre de reessayer');
+      assertEqual(glycemie.value, '125', 'Une erreur doit conserver la mesure');
+      resetApp(app);
+    });
+
     await runCase('Gestion des modeles masquee par defaut', () => {
-      const manager = doc.querySelector('#step-2 .modele-manager');
+      const manager = doc.querySelector('#step-3 .modele-manager');
       assertEqual(manager.open, false, 'Les actions de gestion doivent etre repliees par defaut');
       assertEqual(doc.querySelector('#modele-select').hidden, false, 'Le choix du modele doit rester visible');
-      assertEqual(doc.querySelector('#step-2 button[onclick="applyModele()"]').textContent, 'Appliquer', 'L’action Appliquer doit rester visible');
+      assertEqual(doc.querySelector('#step-3 button[onclick="applyModele()"]').textContent, 'Appliquer', 'L’action Appliquer doit rester visible');
       manager.querySelector('summary').click();
       assertEqual(manager.open, true, 'Le menu de gestion ne peut pas etre ouvert');
       assertEqual(manager.querySelectorAll('.modele-manager-actions button').length, 2, 'Les actions de mise a jour et suppression doivent etre disponibles');
+    });
+
+    await runCase('Composition rapide des aliments', () => {
+      resetApp(app);
+      const search = doc.getElementById('quick-food-search');
+      search.value = 'pomme';
+      search.dispatchEvent(new app.Event('input', { bubbles: true }));
+      const apple = Array.from(doc.querySelectorAll('.quick-food-btn')).find(button => button.textContent === '+ pomme');
+      if (!apple) throw new Error('La recherche doit proposer la pomme.');
+      apple.click();
+      assertEqual(doc.querySelectorAll('#meal-list .meal-item').length, 1, 'La ligne vide doit etre reutilisee');
+      const name = doc.querySelector('#meal-list input[type="text"]');
+      const grams = doc.querySelector('#meal-list input[type="number"]');
+      assertEqual(name.value, 'pomme', 'L’aliment choisi doit etre ajoute');
+      if (!doc.querySelector('.carb-hint').textContent.includes('14g gluc./100g')) {
+        throw new Error('La selection exacte de pomme ne doit pas utiliser les glucides de la pomme de terre.');
+      }
+      grams.value = '100';
+      grams.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '2', 'La quantite doit utiliser le calcul existant');
+      apple.click();
+      assertEqual(doc.querySelectorAll('#meal-list .meal-item').length, 2, 'Ajouter un second aliment ne doit pas remplacer le premier');
+      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '2', 'La dose existante doit rester intacte');
+      search.value = 'aliment introuvable xyz';
+      search.dispatchEvent(new app.Event('input', { bubbles: true }));
+      if (!doc.getElementById('quick-food-list').textContent.includes('Aucun aliment')) {
+        throw new Error('Une recherche sans resultat doit permettre la saisie manuelle.');
+      }
+      search.value = '';
+      search.dispatchEvent(new app.Event('input', { bubbles: true }));
+    });
+
+    await runCase('Dictee de la recherche d’aliment', () => {
+      resetApp(app);
+      const original = app.SpeechRecognition;
+      let recognition;
+      app.SpeechRecognition = function () {
+        recognition = this;
+        this.start = () => {};
+        this.stop = () => this.onend();
+      };
+      try {
+        const search = doc.getElementById('quick-food-search');
+        const mic = doc.getElementById('mic-quick-food');
+        assertEqual(doc.querySelectorAll('#meal-list .mic-btn').length, 0, 'Les micros des lignes de repas doivent etre retires');
+        search.value = 'ancienne recherche';
+        mic.click();
+        assertEqual(recognition.continuous, false, 'La recherche vocale doit utiliser une dictee courte');
+        assertEqual(mic.classList.contains('recording'), true, 'La dictee en cours doit etre visible');
+        recognition.onresult({ resultIndex: 0, results: [[{ transcript: ' banane ' }]] });
+        assertEqual(search.value, 'banane', 'La dictee doit remplacer la recherche precedente');
+        if (!Array.from(doc.querySelectorAll('.quick-food-btn')).some(button => button.textContent === '+ banane')) {
+          throw new Error('La dictee doit actualiser les resultats de recherche.');
+        }
+        recognition.onerror({ error: 'not-allowed' });
+        if (!doc.getElementById('quick-food-status').textContent.includes('not-allowed')) {
+          throw new Error('Une erreur de dictee doit etre signalee.');
+        }
+        assertEqual(mic.classList.contains('recording'), false, 'Le micro doit revenir a son etat initial apres une erreur');
+      } finally {
+        app.SpeechRecognition = original;
+        doc.getElementById('quick-food-search').value = '';
+        app.renderQuickFoods();
+      }
+    });
+
+    await runCase('Aliment personnalise et dose par portion', async () => {
+      resetApp(app);
+      let stored = [];
+      app.fetchCustomFoods = async () => stored;
+      app.persistCustomFood = async (id, food) => {
+        stored = stored.filter(item => item.id !== id).concat({ id, ...food });
+      };
+      app.removeCustomFood = async id => { stored = stored.filter(item => item.id !== id); };
+      await app.loadCustomFoods();
+      doc.getElementById('custom-food-name').value = 'sushi bytel';
+      doc.getElementById('custom-food-portion').value = 'une boîte de 8 pièces';
+      doc.getElementById('custom-food-dose').value = '4.5';
+      await app.saveCustomFood({ preventDefault() {} });
+      assertEqual(stored.length, 1, 'L’aliment personnalise doit etre enregistre');
+      assertEqual(stored[0].dose, 4.5, 'La dose personnelle doit etre conservee');
+      await app.loadCustomFoods();
+      const suggestion = doc.querySelector('.quick-food-btn');
+      assertEqual(suggestion.textContent, '+ sushi bytel', 'La suggestion doit afficher uniquement le nom');
+      if (!suggestion.getAttribute('aria-label').includes('une boîte de 8 pièces')) {
+        throw new Error('La portion doit rester accessible pour la suggestion.');
+      }
+      const search = doc.getElementById('quick-food-search');
+      search.value = 'sushi';
+      search.dispatchEvent(new app.Event('input', { bubbles: true }));
+      const custom = Array.from(doc.querySelectorAll('.quick-food-btn')).find(button => button.textContent.includes('sushi bytel'));
+      if (!custom || custom.textContent !== '+ sushi bytel' || !custom.getAttribute('aria-label').includes('4.5 unités')) {
+        throw new Error('Le resultat doit afficher le nom et conserver la dose dans son libelle accessible.');
+      }
+      custom.click();
+      const name = doc.querySelector('#meal-list input[type="text"]');
+      const grams = doc.querySelector('#meal-list input[type="number"]');
+      const insulin = doc.querySelector('#meal-list input[type="number"]:last-of-type');
+      assertEqual(insulin.value, '4.5', 'La dose enregistree doit etre pre-remplie');
+      grams.value = '200';
+      grams.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(insulin.value, '4.5', 'Une dose par portion ne doit pas etre recalculee selon le poids');
+      if (!app.collectData().repas.includes('[portion : une boîte de 8 pièces]')) {
+        throw new Error('La portion doit figurer dans le recapitulatif et le journal.');
+      }
+      const savedMeal = app.collectData().repas;
+      app.fetchEntries = async () => [{ date: '2026-01-03', heure: '12:00', repas: savedMeal }];
+      await app.loadRecentFoods();
+      search.value = '';
+      search.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(doc.querySelectorAll('.quick-food-btn').length, 1, 'Un aliment personnalise recent ne doit pas apparaitre en double');
+      const report = doc.createElement('div');
+      report.innerHTML = app.renderMealBlock('<b>aliment</b> [portion : <i>8 pieces</i>]: 2U', '', 2);
+      assertEqual(report.querySelector('b, i'), null, 'Les noms et portions personnalises doivent rester du texte dans le bilan');
+      name.value = 'sushi';
+      name.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(insulin.value, '', 'Changer le nom doit retirer la dose de l’aliment personnalise');
+      assertEqual(app.collectData().repas.includes('portion :'), false, 'Changer le nom doit retirer la portion personnalisee');
+      name.value = 'sush';
+      name.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(insulin.value, '', 'Un nom incomplet ne doit pas produire de dose par correspondance approximative');
+      resetApp(app);
+      doc.querySelector('.quick-food-btn').click();
+      let model;
+      app.prompt = () => 'Repas sushi';
+      app.alert = () => {};
+      app.saveModele = async data => { model = data; };
+      app.fetchModeles = async () => [{ id: 'sushi-model', ...model }];
+      await app.saveAsModele();
+      doc.getElementById('modele-select').value = '0';
+      app.applyModele();
+      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '4.5', 'Le modele doit conserver la dose choisie');
+      if (!app.collectData().repas.includes('[portion : une boîte de 8 pièces]')) {
+        throw new Error('Le modele doit conserver la portion associee a la dose.');
+      }
+      app.editCustomFood(stored[0].id);
+      doc.getElementById('custom-food-dose').value = '0';
+      await app.saveCustomFood({ preventDefault() {} });
+      assertEqual(stored[0].dose, 0, 'Une dose nulle doit pouvoir etre enregistree');
+      await app.loadCustomFoods();
+      assertEqual(doc.querySelector('.quick-food-btn').getAttribute('aria-label').includes('0 unités'), true, 'La modification doit persister au rechargement');
+      await app.deleteCustomFood(stored[0].id);
+      assertEqual(stored.length, 0, 'La suppression doit retirer l’aliment enregistre');
+      search.value = '';
+      search.dispatchEvent(new app.Event('input', { bubbles: true }));
+      app.clearCustomFoods();
+    });
+
+    await runCase('Erreur de sauvegarde d’un aliment personnalise', async () => {
+      app.fetchCustomFoods = async () => [];
+      app.persistCustomFood = async () => { throw new Error('test'); };
+      await app.loadCustomFoods();
+      doc.getElementById('custom-food-name').value = 'aliment maison';
+      doc.getElementById('custom-food-portion').value = 'une portion';
+      doc.getElementById('custom-food-dose').value = '2';
+      await app.saveCustomFood({ preventDefault() {} });
+      if (!doc.getElementById('custom-food-status').textContent.includes('Impossible d’enregistrer')) {
+        throw new Error('Une erreur de sauvegarde doit etre signalee.');
+      }
+      assertEqual(doc.querySelectorAll('#custom-food-items .custom-food-item').length, 0, 'Une sauvegarde echouee ne doit pas ajouter l’aliment');
+      assertEqual(doc.getElementById('custom-food-name').value, 'aliment maison', 'Le formulaire doit etre conserve pour reessayer');
+      app.fetchCustomFoods = async () => { throw new Error('test chargement'); };
+      await app.loadCustomFoods();
+      assertEqual(doc.getElementById('custom-food-save').disabled, true, 'La sauvegarde doit etre bloquee si le chargement echoue');
+      assertEqual(doc.getElementById('custom-food-retry').hidden, false, 'Le chargement doit pouvoir etre relance');
+      if (!doc.getElementById('custom-food-status').textContent.includes('Impossible de charger')) {
+        throw new Error('Une erreur de chargement doit etre signalee.');
+      }
+      app.clearCustomFoods();
+    });
+
+    await runCase('Aliments recents du journal', async () => {
+      app.clearRecentFoods();
+      app.fetchEntries = async () => [
+        { date: '2026-01-01', heure: '12:00', repas: 'riz blanc cuit (100g): 3U' },
+        { date: '2026-01-02', heure: '12:00', repas: 'pomme (80g): 1U' }
+      ];
+      await app.loadRecentFoods();
+      const buttons = doc.querySelectorAll('.quick-food-btn');
+      assertEqual(buttons[0].textContent, '+ pomme', 'L’aliment le plus recent doit apparaitre en premier');
+      assertEqual(buttons[1].textContent, '+ riz blanc cuit', 'Les quantites ne doivent pas figurer dans les suggestions');
+      resetApp(app);
+      buttons[0].click();
+      assertEqual(doc.querySelector('#meal-list input[type="number"]').value, '', 'Une suggestion recente ne doit pas reutiliser la quantite');
+      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '', 'Une suggestion recente ne doit pas reutiliser la dose');
+      resetApp(app);
+      app.rememberRecentFoods(['pain']);
+      doc.querySelector('.quick-food-btn').click();
+      const grams = doc.querySelector('#meal-list input[type="number"]');
+      grams.value = '100';
+      grams.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '', 'Un aliment recent sans correspondance exacte ne doit pas produire de dose automatique');
+    });
+
+    await runCase('Enregistrement et reutilisation d’un repas rapide', async () => {
+      resetApp(app);
+      const apple = Array.from(doc.querySelectorAll('.quick-food-btn')).find(button => button.textContent === '+ pomme');
+      apple.click();
+      const grams = doc.querySelector('#meal-list input[type="number"]');
+      const insulin = doc.querySelector('#meal-list input[type="number"]:last-of-type');
+      grams.value = '100';
+      grams.dispatchEvent(new app.Event('input', { bubbles: true }));
+      insulin.value = '4';
+      insulin.dispatchEvent(new app.Event('input', { bubbles: true }));
+      let saved;
+      app.prompt = () => 'Repas habituel';
+      app.alert = () => {};
+      app.saveModele = async model => { saved = model; };
+      app.fetchModeles = async () => [{ id: 'test', ...saved }];
+      await app.saveAsModele();
+      assertEqual(saved.repas[0].insulin, '4', 'La dose modifiee doit etre enregistree dans le modele');
+      doc.getElementById('modele-select').value = '0';
+      app.applyModele();
+      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '4', 'La dose enregistree ne doit pas etre recalculee au chargement');
+      const restoredGrams = doc.querySelector('#meal-list input[type="number"]');
+      restoredGrams.value = '160';
+      restoredGrams.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '3', 'Modifier la quantite d’un modele doit actualiser l’estimation');
     });
 
     await runCase('Calcul des glucides, bonus et total', () => {
@@ -149,6 +450,7 @@ async function runTests() {
       doc.getElementById('glycemie').value = '120';
       assertEqual(doc.getElementById('insulin-ratio').textContent, '8 g/U', 'Le ratio utilise doit etre visible');
       doc.querySelector('#step-1 .step-next-btn').click();
+      doc.querySelector('#step-2 .step-next-btn').click();
 
       const name = doc.querySelector('#meal-list .meal-item input[type="text"]');
       const grams = doc.querySelector('#meal-list .meal-item input[type="number"]');
@@ -177,10 +479,12 @@ async function runTests() {
       doc.getElementById('activite').value = 'Marche 30 min';
       doc.getElementById('notes').value = '<b>test</b>';
       doc.querySelector('#step-1 .step-next-btn').click();
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 2 / 5', 'L’activite et les notes doivent suivre la glycemie');
+      assertEqual(doc.querySelectorAll('#step-2 #activite, #step-2 #notes').length, 2, 'Activite et notes ne sont pas regroupees');
       doc.querySelector('#step-2 .step-next-btn').click();
+      assertEqual(doc.querySelector('#step-3 #meal-list') !== null, true, 'Le repas doit suivre l’activite');
       doc.querySelector('#step-3 .step-next-btn').click();
-      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 4 / 5', 'L’etape Activite et notes est mal positionnee');
-      assertEqual(doc.querySelectorAll('#step-4 #activite, #step-4 #notes').length, 2, 'Activite et notes ne sont pas regroupees');
+      assertEqual(doc.querySelector('#step-4 #insuline-lente') !== null, true, 'L’insuline lente doit suivre le repas');
       doc.querySelector('#step-4 .step-next-btn').click();
       assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 5 / 5', 'Le formulaire ne va pas directement a l’enregistrement');
       const summary = doc.getElementById('entry-summary');
@@ -188,6 +492,44 @@ async function runTests() {
         throw new Error('Le récapitulatif doit présenter les valeurs saisies.');
       }
       assertEqual(summary.querySelector('b'), null, 'Les notes doivent rester du texte et ne pas etre interpretees comme du HTML');
+    });
+
+    await runCase('Enregistrement direct avec activite et notes', async () => {
+      resetApp(app);
+      doc.getElementById('glycemie').value = '123';
+      doc.querySelector('#step-1 .step-next-btn').click();
+      doc.getElementById('activite').value = 'Marche 30 min';
+      doc.getElementById('notes').value = 'Après le repas';
+      assertEqual(doc.getElementById('activity-submit-btn').previousElementSibling.classList.contains('step-back-btn'), true, 'Enregistrer doit etre a cote de Retour');
+      let savedData;
+      let confirmations = 0;
+      app.confirm = () => { confirmations++; return false; };
+      app.saveEntry = async data => { savedData = data; };
+      doc.getElementById('activity-submit-btn').click();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      assertEqual(confirmations, 0, 'Les informations visibles ne doivent pas necessiter de confirmation supplementaire');
+      assertEqual(savedData.glycemie, '123', 'La glycemie doit etre enregistree');
+      assertEqual(savedData.activite, 'Marche 30 min', 'L’activite doit etre enregistree');
+      assertEqual(savedData.notes, 'Après le repas', 'La note doit etre enregistree');
+      assertEqual(savedData.repas, '', 'Aucun repas ne doit etre ajoute');
+      assertEqual(savedData.total_insuline, 0, 'Aucune dose rapide ne doit etre ajoutee');
+      assertEqual(doc.getElementById('status-msg').classList.contains('ok'), true, 'La confirmation doit etre visible');
+      app.confirm = () => true;
+      resetApp(app);
+      doc.getElementById('glycemie').value = '123';
+      doc.querySelector('#step-1 .step-next-btn').click();
+      doc.querySelector('#step-2 .step-next-btn').click();
+      const mealName = doc.querySelector('#meal-list input[type="text"]');
+      mealName.value = 'banane';
+      mealName.dispatchEvent(new app.Event('input', { bubbles: true }));
+      doc.querySelector('#step-3 .step-back-btn').click();
+      savedData = null;
+      app.confirm = () => { confirmations++; return false; };
+      await app.submitData(true);
+      assertEqual(confirmations, 1, 'Un repas deja saisi doit necessiter une confirmation');
+      assertEqual(savedData, null, 'Refuser la confirmation doit annuler l’enregistrement');
+      app.confirm = () => true;
+      resetApp(app);
     });
 
     await runCase('Glycemie valide requise avant enregistrement', async () => {
