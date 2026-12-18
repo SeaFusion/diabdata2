@@ -56,6 +56,20 @@ function resetApp(app) {
   app.resetForm();
 }
 
+function getTransform(app, element) {
+  const display = appFrame.style.display;
+  const panel = element.closest('.tab-panel');
+  const panelDisplay = panel.style.display;
+  appFrame.style.display = 'block';
+  panel.style.display = 'block';
+  try {
+    return app.getComputedStyle(element).transform;
+  } finally {
+    panel.style.display = panelDisplay;
+    appFrame.style.display = display;
+  }
+}
+
 function dateKeyDaysAgo(app, daysAgo) {
   const date = new app.Date();
   date.setHours(12, 0, 0, 0);
@@ -89,6 +103,9 @@ async function runTests() {
       doc.getElementById('glycemie').value = '120';
       doc.querySelector('.trend-btn[data-val="Stable"]').click();
       assertEqual(app.collectData().tendance, 'Stable', 'La tendance selectionnee n’est pas conservee');
+      const stableArrow = doc.querySelector('.trend-btn[data-val="Stable"] .arr');
+      assertEqual(stableArrow.textContent, doc.querySelector('.trend-btn[data-val="Hausse"] .arr').textContent, 'La fleche stable doit utiliser la meme forme que la fleche de hausse');
+      assertEqual(getTransform(app, stableArrow), 'matrix(0, 1, -1, 0, 0, 0)', 'La fleche stable doit pointer vers la droite');
       doc.querySelector('#step-1 .step-next-btn').click();
       assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 2 / 5', 'Le bouton Suivant ne change pas d’etape');
       doc.querySelector('#step-2 .step-back-btn').click();
@@ -284,6 +301,9 @@ async function runTests() {
       }
       doc.getElementById('day-prev').click();
       assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(yesterdayKey), 'La navigation vers le jour precedent ne fonctionne pas');
+      const reportStableArrow = doc.querySelector('#entries-list .trend-arrow-stable');
+      assertEqual(reportStableArrow.getAttribute('aria-label'), 'Stable', 'La tendance stable du bilan doit rester accessible');
+      assertEqual(getTransform(app, reportStableArrow), 'matrix(0, 1, -1, 0, 0, 0)', 'La fleche stable du bilan doit pointer vers la droite');
       doc.getElementById('day-next').click();
 
       let deletedEntryId = '';

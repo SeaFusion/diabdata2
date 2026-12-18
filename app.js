@@ -617,7 +617,7 @@ function renderReportDay(){
     const hasIns=displayIns>0;
     const insStr=hasIns?(displayIns+'U'):'—';
     const lentStr=r.insuline_lente>0?r.insuline_lente+'U':'';
-    const arrows={'Forte Baisse':'↓↓','Baisse':'↓','Stable':'→','Hausse':'↑','Forte Hausse':'↑↑'}[r.tendance]||'';
+    const arrows={'Forte Baisse':'↓↓','Baisse':'↓','Stable':'↑','Hausse':'↑','Forte Hausse':'↑↑'}[r.tendance]||'';
     div.innerHTML=`
       <div class="report-entry-header">
         <span style="font-family:'DM Mono',monospace;font-size:13px;color:var(--muted)">${r.heure||'--:--'}</span>
@@ -626,7 +626,7 @@ function renderReportDay(){
       <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:.35rem">
         <span style="font-family:'DM Mono',monospace;font-size:28px;font-weight:600;color:var(--text)">${r.glycemie||'—'}</span>
         <span style="font-size:12px;color:var(--muted)">mg/dL</span>
-        ${arrows?`<span title="${r.tendance}" style="font-size:24px;font-weight:600;color:${trendColor(r.tendance)}">${arrows}</span>`:''}
+        ${arrows?`<span${r.tendance==='Stable'?' class="trend-arrow-stable"':''} role="img" aria-label="${r.tendance}" title="${r.tendance}" style="font-size:24px;font-weight:600;color:${trendColor(r.tendance)}">${arrows}</span>`:''}
         <span style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;font-size:13px;line-height:1.5;color:var(--purple);white-space:nowrap">
           <span>💉 ${insStr}&#8239;Apidra</span>
           ${lentStr?`<span>🌙 ${lentStr}&#8239;Toujeo</span>`:''}
