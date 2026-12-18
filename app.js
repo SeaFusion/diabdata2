@@ -460,8 +460,7 @@ function humanDateLabel(dateKey){
   const [y,m,d]=dateKey.split('-').map(n=>parseInt(n,10));
   const dt=new Date(y,m-1,d);
   const wd=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'][dt.getDay()];
-  const mn=['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'][dt.getMonth()];
-  return `${wd} ${d} ${mn} ${y}`;
+  return `${wd} ${String(d).padStart(2,'0')}/${String(m).padStart(2,'0')}/${y}`;
 }
 
 function parseMealText(repas){
@@ -622,7 +621,7 @@ function renderReportDay(){
     div.innerHTML=`
       <div class="report-entry-header">
         <span style="font-family:'DM Mono',monospace;font-size:13px;color:var(--muted)">${r.heure||'--:--'}</span>
-        <button type="button" class="entry-delete-btn" aria-label="Supprimer cette entrée" title="Supprimer cette entrée"${r.id?'':' disabled'}>🗑</button>
+        <button type="button" class="entry-delete-btn" aria-label="Supprimer cette entrée" title="Supprimer cette entrée"${r.id?'':' disabled'}>🗑︎</button>
       </div>
       <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:.35rem">
         <span style="font-family:'DM Mono',monospace;font-size:28px;font-weight:600;color:var(--text)">${r.glycemie||'—'}</span>

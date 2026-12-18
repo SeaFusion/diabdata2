@@ -215,6 +215,11 @@ async function runTests() {
       assertEqual(doc.querySelector('.trend-btn.active'), null, 'La tendance n’a pas ete effacee');
     });
 
+    await runCase('Format de la date du bilan', () => {
+      assertEqual(app.humanDateLabel('2026-12-18'), 'Vendredi 18/12/2026', 'Le format de date du bilan est incorrect');
+      assertEqual(app.humanDateLabel('2026-01-05'), 'Lundi 05/01/2026', 'Le jour et le mois doivent avoir deux chiffres');
+    });
+
     await runCase('Chargement du bilan et navigation par jour', async () => {
       app.fetchEntries = async () => [];
       await app.loadReport();
@@ -267,13 +272,15 @@ async function runTests() {
       entries = allEntries;
       periodSelect.value = '30';
       await app.loadReport();
-      assertEqual(doc.querySelector('.swipe-hint').parentElement, doc.getElementById('delete-day-btn').parentElement, 'L’indication de glissement et la corbeille doivent partager une ligne');
+      assertEqual(doc.getElementById('day-subtitle').parentElement, doc.getElementById('delete-day-btn').parentElement, 'La corbeille de la journee doit etre a cote du nombre d’entrees');
       assertEqual(app.getComputedStyle(doc.querySelector('.swipe-hint')).textAlign, 'center', 'L’indication de glissement doit etre centree');
-      const dayDeleteIcon = doc.querySelector('.delete-day-trash');
-      const dayDeleteSize = parseFloat(app.getComputedStyle(dayDeleteIcon).fontSize);
-      const entryDeleteSize = parseFloat(app.getComputedStyle(doc.querySelector('.entry-delete-btn')).fontSize);
-      if (dayDeleteSize <= entryDeleteSize) {
-        throw new Error('La corbeille de suppression de la journée doit être plus grande que celles des entrées.');
+      const entryDeleteButton = doc.querySelector('#entries-list .entry-delete-btn');
+      assertEqual(entryDeleteButton.previousElementSibling.textContent, '09:00', 'La corbeille de l’entree doit suivre son heure');
+      assertEqual(app.getComputedStyle(entryDeleteButton).color, app.getComputedStyle(doc.getElementById('delete-day-btn')).color, 'Les corbeilles doivent avoir la meme couleur');
+      for (const button of [entryDeleteButton, doc.getElementById('delete-day-btn')]) {
+        const hitArea = app.getComputedStyle(button, '::after');
+        assertEqual(hitArea.width, '44px', 'La zone tactile de la corbeille doit mesurer 44 pixels de large');
+        assertEqual(hitArea.height, '44px', 'La zone tactile de la corbeille doit mesurer 44 pixels de haut');
       }
       doc.getElementById('day-prev').click();
       assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(yesterdayKey), 'La navigation vers le jour precedent ne fonctionne pas');
@@ -300,7 +307,7 @@ async function runTests() {
       await new Promise(resolve => setTimeout(resolve, 0));
       assertEqual(deletedEntryId, 'entry-today-1', 'La suppression individuelle vise la mauvaise entree');
       assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(todayKey), 'Le bilan doit rester sur le jour consulte apres une suppression');
-      assertEqual(doc.getElementById('delete-day-btn').textContent, '🗑', 'Le bouton de suppression de la journée doit contenir seulement la corbeille');
+      assertEqual(doc.getElementById('delete-day-btn').textContent, '🗑︎', 'Le bouton de suppression de la journée doit contenir seulement la corbeille');
       assertEqual(doc.querySelectorAll('#delete-day-btn .delete-day-arrow').length, 0, 'La flèche ne doit plus apparaitre');
       assertEqual(doc.getElementById('delete-day-btn').getAttribute('aria-label'), `Supprimer l’entrée du ${app.humanDateLabel(todayKey)}`, 'Le bouton discret doit conserver son libelle accessible');
 
