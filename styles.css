@@ -63,6 +63,16 @@ input[type="date"]::-webkit-calendar-picker-indicator,input[type="time"]::-webki
 .modele-manager[open] summary::after{content:'▴'}
 .modele-manager-actions{display:flex;gap:8px;margin-top:8px}
 .modele-manager-actions .modele-btn{flex:1}
+.meal-mode-intro{font-size:13px;color:var(--muted);margin-bottom:.75rem}
+.meal-mode-options{display:flex;flex-direction:column;gap:8px}
+.meal-mode-options .modele-btn{width:100%;text-align:left}
+.meal-mode-return{background:transparent;border:0;color:var(--accent);font:inherit;font-size:13px;cursor:pointer;padding:0;margin-bottom:.85rem}
+.meal-mode-return:hover{text-decoration:underline}
+#meal-preset select{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font:inherit;font-size:14px;padding:.6rem;min-width:0}
+#meal-preset-details{margin-top:.85rem}
+.meal-preset-summary{list-style:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:.65rem .75rem;display:grid;gap:6px;font-size:13px}
+.meal-preset-summary li{overflow-wrap:anywhere}
+.meal-preset-bonus{margin-top:.75rem}
 .quick-foods{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:.75rem;margin-bottom:.75rem}
 .quick-foods-title{font-size:13px;font-weight:600;margin-bottom:.5rem}
 .quick-foods label{display:block;margin-bottom:5px}

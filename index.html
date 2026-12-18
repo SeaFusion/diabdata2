@@ -100,6 +100,39 @@
     <div class="step-panel" id="step-3">
       <div class="card">
         <div class="card-title"><span class="dot"></span> Repas & insuline rapide</div>
+        <div id="meal-mode-menu">
+          <p class="meal-mode-intro">Comment souhaitez-vous renseigner le repas ?</p>
+          <div class="meal-mode-options">
+            <button type="button" class="modele-btn" onclick="setMealMode('modele')">Modèle</button>
+            <button type="button" class="modele-btn" onclick="setMealMode('custom')">Aliment personnalisé</button>
+            <button type="button" class="modele-btn" onclick="setMealMode('manual')">Manuel</button>
+          </div>
+          <p id="meal-current-summary" class="hint" role="status"></p>
+        </div>
+        <div id="meal-preset" hidden>
+          <button type="button" class="meal-mode-return" onclick="setMealMode('menu')">← Retour au choix</button>
+          <div class="field">
+            <label id="meal-preset-label" for="meal-preset-select"></label>
+            <select id="meal-preset-select" onchange="selectMealPreset()"></select>
+          </div>
+          <p id="meal-preset-status" class="hint" role="status"></p>
+          <button type="button" class="modele-btn" id="meal-preset-retry" onclick="retryMealPreset()" hidden>Réessayer le chargement</button>
+          <div id="meal-preset-details" hidden>
+            <div class="quick-foods-title">Repas en cours</div>
+            <ul id="meal-preset-summary" class="meal-preset-summary"></ul>
+            <p class="hint">Vérifiez les portions et les doses. Pour les modifier, choisissez « Manuel ».</p>
+            <div class="field meal-preset-bonus">
+              <label for="meal-preset-bonus">Bonus / Malus insuline</label>
+              <input type="text" id="meal-preset-bonus" placeholder="ex : +6 ou -3" oninput="updatePresetBonus()">
+            </div>
+            <div class="total-row">
+              <span class="total-label">⟨/⟩ Total insuline rapide</span>
+              <span class="total-val" id="meal-preset-total">0 U</span>
+            </div>
+          </div>
+        </div>
+        <div id="meal-manual" hidden>
+        <button type="button" class="meal-mode-return" onclick="setMealMode('menu')">← Retour au choix</button>
         <p class="insulin-estimate-note">Doses automatiques : ratio de référence <strong id="insulin-ratio">8 g/U</strong>.</p>
         <div class="modele-bar">
           <select id="modele-select"><option value="">— Choisir un modèle —</option></select>
@@ -157,6 +190,7 @@
         <div class="total-row">
           <span class="total-label">⟨/⟩ Total insuline rapide</span>
           <span class="total-val" id="total-insulin">0 U</span>
+        </div>
         </div>
       </div>
       <div class="step-nav">

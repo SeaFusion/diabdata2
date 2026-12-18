@@ -220,6 +220,111 @@ async function runTests() {
       resetApp(app);
     });
 
+    await runCase('Choix rapide du repas et retour au menu', async () => {
+      resetApp(app);
+      app.fetchModeles = async () => [
+        { id: 'midi', nom: 'Midi', repas: [{ name: 'pates cuites', grammes: '160', insulin: '5' }], bonus: '+1' },
+        { id: 'soir', nom: 'Soir', repas: [{ name: 'riz blanc cuit', grammes: '100', insulin: '3' }], bonus: '' },
+        { id: 'invalide', nom: 'Invalide', repas: [{ name: 'repas', insulin: '0x10' }] }
+      ];
+      app.fetchCustomFoods = async () => [{ id: 'sushi', name: 'sushi maison', portion: '8 pièces', dose: 4.5 }];
+      await app.refreshModeles();
+      await app.loadCustomFoods();
+      assertEqual(doc.getElementById('meal-mode-menu').hidden, false, 'Le menu de choix doit etre affiche par defaut');
+      assertEqual(doc.getElementById('meal-manual').hidden, true, 'La saisie manuelle doit etre masquee au depart');
+      doc.querySelector('#meal-mode-menu button[onclick*="modele"]').click();
+      const select = doc.getElementById('meal-preset-select');
+      select.value = 'midi';
+      select.dispatchEvent(new app.Event('change', { bubbles: true }));
+      assertEqual(doc.getElementById('meal-preset-details').hidden, false, 'Le detail du modele doit etre visible');
+      if (!doc.getElementById('meal-preset-summary').textContent.includes('pates cuites · 160 g · 5 U')) {
+        throw new Error('Le resume doit montrer les aliments, quantites et doses du modele.');
+      }
+      assertEqual(doc.getElementById('meal-preset-bonus').value, '+1', 'Le bonus du modele doit etre conserve');
+      assertEqual(doc.getElementById('meal-preset-total').textContent, '6 U', 'Le total du modele doit inclure son bonus');
+      const bonus = doc.getElementById('meal-preset-bonus');
+      bonus.value = '-2';
+      bonus.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(doc.getElementById('bonus').value, '-2', 'Le bonus rapide doit synchroniser la saisie manuelle');
+      assertEqual(app.collectData().total_insuline, 3, 'Le bonus rapide doit modifier les donnees enregistrees');
+      select.value = 'invalide';
+      select.dispatchEvent(new app.Event('change', { bubbles: true }));
+      assertEqual(select.value, 'midi', 'Un modele invalide ne doit pas remplacer le choix precedent');
+      if (!doc.getElementById('meal-preset-status').textContent.includes('invalides')) {
+        throw new Error('Un modele invalide doit etre signale.');
+      }
+      app.confirm = () => false;
+      select.value = 'soir';
+      select.dispatchEvent(new app.Event('change', { bubbles: true }));
+      assertEqual(select.value, 'midi', 'Annuler le remplacement doit restaurer le choix precedent');
+      assertEqual(app.collectData().total_insuline, 3, 'Annuler doit conserver le repas et son bonus');
+      doc.querySelector('#meal-preset .meal-mode-return').click();
+      if (!doc.getElementById('meal-current-summary').textContent.includes('pates cuites')) {
+        throw new Error('Le menu doit indiquer que la saisie est conservee.');
+      }
+      doc.querySelector('#meal-mode-menu button[onclick*="custom"]').click();
+      select.value = 'sushi';
+      select.dispatchEvent(new app.Event('change', { bubbles: true }));
+      assertEqual(select.value, '', 'Annuler doit laisser le repas precedent sans choisir l’aliment');
+      assertEqual(app.collectData().total_insuline, 3, 'Le refus ne doit pas modifier la dose precedente');
+      app.confirm = () => true;
+      select.value = 'sushi';
+      select.dispatchEvent(new app.Event('change', { bubbles: true }));
+      if (!doc.getElementById('meal-preset-summary').textContent.includes('sushi maison · 8 pièces · 4.5 U')) {
+        throw new Error('Le resume doit montrer la portion et la dose de l’aliment personnalise.');
+      }
+      assertEqual(bonus.value, '', 'Un nouvel aliment ne doit pas reutiliser le bonus precedent');
+      bonus.value = '+1';
+      bonus.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(app.collectData().total_insuline, 5.5, 'Le bonus doit s’appliquer a la dose personnalisee');
+      doc.querySelector('#meal-preset .meal-mode-return').click();
+      doc.querySelector('#meal-mode-menu button[onclick*="manual"]').click();
+      assertEqual(doc.getElementById('meal-manual').hidden, false, 'Le mode manuel doit rester accessible');
+      const insulin = doc.querySelector('#meal-list input[type="number"]:last-of-type');
+      assertEqual(insulin.value, '4.5', 'La dose doit etre conservee dans le mode manuel');
+      insulin.value = '6';
+      insulin.dispatchEvent(new app.Event('input', { bubbles: true }));
+      doc.querySelector('#meal-manual .meal-mode-return').click();
+      doc.querySelector('#meal-mode-menu button[onclick*="custom"]').click();
+      if (!doc.getElementById('meal-preset-summary').textContent.includes('6 U')) {
+        throw new Error('Revenir au menu doit conserver les modifications manuelles.');
+      }
+      assertEqual(doc.getElementById('meal-preset-total').textContent, '7 U', 'Le total doit rester synchronise');
+      app.renderEntrySummary();
+      if (!doc.getElementById('entry-summary').textContent.includes('sushi maison [portion : 8 pièces]: 6U')) {
+        throw new Error('Le recapitulatif final doit conserver la portion et la dose modifiee.');
+      }
+      resetApp(app);
+      app.clearCustomFoods();
+    });
+
+    await runCase('Chargement et nouvelles tentatives des choix rapides', async () => {
+      resetApp(app);
+      app.fetchModeles = async () => { throw new Error('test chargement modeles'); };
+      try { await app.refreshModeles(); } catch (error) {
+        assertEqual(error.message, 'test chargement modeles', 'L’erreur de chargement doit remonter');
+      }
+      app.setMealMode('modele');
+      assertEqual(doc.getElementById('meal-preset-retry').hidden, false, 'Le rechargement des modeles doit etre propose');
+      if (!doc.getElementById('meal-preset-status').textContent.includes('impossible')) {
+        throw new Error('L’erreur de chargement des modeles doit etre visible.');
+      }
+      app.fetchModeles = async () => [];
+      await app.retryMealPreset();
+      assertEqual(doc.getElementById('meal-preset-retry').hidden, true, 'La relance reussie doit masquer le bouton');
+      if (!doc.getElementById('meal-preset-status').textContent.includes('Aucun modèle')) {
+        throw new Error('Une liste vide doit expliquer comment creer un modele.');
+      }
+      app.fetchCustomFoods = async () => [];
+      await app.loadCustomFoods();
+      app.setMealMode('custom');
+      if (!doc.getElementById('meal-preset-status').textContent.includes('Aucun aliment')) {
+        throw new Error('Une liste vide doit expliquer comment creer un aliment personnalise.');
+      }
+      resetApp(app);
+      app.clearCustomFoods();
+    });
+
     await runCase('Gestion des modeles masquee par defaut', () => {
       const manager = doc.querySelector('#step-3 .modele-manager');
       assertEqual(manager.open, false, 'Les actions de gestion doivent etre repliees par defaut');

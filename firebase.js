@@ -42,7 +42,7 @@ document.getElementById('login-btn').onclick = () =>
 onAuthStateChanged(auth, user => {
   document.getElementById('login-screen').style.display = user ? 'none' : 'flex';
   if (user) {
-    refreshModeles();
+    refreshModeles().catch(error => console.error('Chargement des modèles impossible :', error));
     loadRecentFoods();
     loadCustomFoods();
   } else {

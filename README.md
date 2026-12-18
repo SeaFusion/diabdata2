@@ -6,7 +6,12 @@ toutes les informations saisies, même celles des étapes intermédiaires.
 
 ## Composition rapide des repas
 
-Dans « Repas & insuline rapide », recherchez ou choisissez un aliment, puis
+Dans « Repas & insuline rapide », choisissez un modèle ou un aliment personnalisé
+pour afficher son détail et ajuster le bonus / malus. Un choix remplace le repas
+en cours après confirmation. « Manuel » donne accès à la saisie et à la gestion
+des modèles et aliments personnalisés ; « Retour au choix » conserve la saisie.
+
+En mode manuel, recherchez ou choisissez un aliment, puis
 indiquez sa quantité. Les suggestions récentes proviennent du journal existant ;
 elles ne réutilisent pas les quantités ni les doses précédentes. Un repas
 récurrent peut être enregistré avec « Enregistrer ce repas comme modèle ».

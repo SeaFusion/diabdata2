@@ -4,6 +4,7 @@ const CARBS_PER_UNIT=8;
 const QUICK_FOOD_DEFAULTS=['pain blanc','riz blanc cuit','pates cuites','pomme de terre','banane','yaourt nature'];
 let recentFoods=[], recentFoodsLoadId=0, lastMealId=0;
 let customFoods=[], customFoodsLoadId=0, customFoodsReady=false, customFoodsBusy=false, editingCustomFoodId=null;
+let mealMode='menu', mealPresetPrevious='';
 
 function normalizeFoodName(name){
   return name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ');
@@ -113,7 +114,7 @@ function renderQuickFoods(){
   if(!foods.length) list.textContent='Aucun aliment trouvé. Vous pouvez le saisir ou l’enregistrer comme aliment personnalisé.';
 }
 
-function addQuickFood(name,custom){
+function addQuickFood(name,custom,focus=true){
   let meal=meals.find(m=>!m.name.trim()&&!m.grammes&&m.insulin==='');
   if(!meal){
     addMeal();
@@ -134,9 +135,9 @@ function addQuickFood(name,custom){
     const insulin=document.getElementById('meal-ins-'+meal.id);
     insulin.value=custom.dose;
     insulin.dispatchEvent(new Event('input',{bubbles:true}));
-    insulin.focus();
+    if(focus)insulin.focus();
   }else{
-    document.getElementById('meal-grm-'+meal.id).focus();
+    if(focus)document.getElementById('meal-grm-'+meal.id).focus();
   }
 }
 
@@ -200,6 +201,7 @@ function clearCustomFoods(){
   document.getElementById('custom-food-status').textContent='';
   renderCustomFoodManager();
   renderQuickFoods();
+  if(mealMode==='custom')renderMealPresetChoices();
 }
 
 async function loadCustomFoods(){
@@ -212,6 +214,7 @@ async function loadCustomFoods(){
   renderQuickFoods();
   document.getElementById('custom-food-retry').hidden=true;
   status.textContent='Chargement des aliments personnalisés…';
+  if(mealMode==='custom')renderMealPresetChoices();
   try{
     const foods=await fetchCustomFoods();
     if(loadId!==customFoodsLoadId)return;
@@ -231,11 +234,13 @@ async function loadCustomFoods(){
     status.textContent='';
     renderCustomFoodManager();
     renderQuickFoods();
+    if(mealMode==='custom')renderMealPresetChoices();
   }catch(error){
     if(loadId!==customFoodsLoadId)return;
     console.error('Chargement des aliments personnalisés impossible :',error);
     status.textContent='Impossible de charger les aliments personnalisés : '+error.message;
     document.getElementById('custom-food-retry').hidden=false;
+    if(mealMode==='custom')renderMealPresetChoices();
   }
 }
 
@@ -415,18 +420,31 @@ function createMealRow(m){
   return d;
 }
 
-let modeles=[];
+let modeles=[], modelesLoadState='loading';
 
 async function refreshModeles(){
-  modeles=await fetchModeles();
+  modelesLoadState='loading';
+  if(mealMode==='modele')renderMealPresetChoices();
+  try{
+    modeles=await fetchModeles();
+    modelesLoadState='ready';
+  }catch(error){
+    modelesLoadState='error';
+    if(mealMode==='modele')renderMealPresetChoices();
+    throw error;
+  }
   document.getElementById('modele-select').innerHTML='<option value="">— Choisir un modèle —</option>'+
     modeles.map((m,i)=>`<option value="${i}">${m.nom}</option>`).join('');
+  if(mealMode==='modele')renderMealPresetChoices();
 }
 
 function applyModele(){
   const i=document.getElementById('modele-select').value;
   if(i==='')return;
-  const modele=modeles[i];
+  applyModeleData(modeles[i]);
+}
+
+function applyModeleData(modele){
   meals=[];
   document.getElementById('meal-list').innerHTML='';
   (modele.repas||[]).forEach(r=>{
@@ -441,6 +459,140 @@ function applyModele(){
   if(!meals.length)addMeal();
   document.getElementById('bonus').value=modele.bonus||'';
   updateTotal();
+}
+
+function hasMealData(){
+  return meals.some(m=>m.name.trim()||m.grammes||m.insulin!=='')||
+    document.getElementById('bonus').value.trim()!=='';
+}
+
+function renderMealPresetSummary(){
+  const entered=meals.filter(m=>m.name.trim()||m.grammes||m.insulin!=='');
+  const list=document.getElementById('meal-preset-summary');
+  list.textContent='';
+  entered.forEach(m=>{
+    const item=document.createElement('li');
+    const portion=m.portion?' · '+m.portion:'';
+    const weight=m.grammes?' · '+m.grammes+' g':'';
+    const dose=m.insulin===''||m.insulin==null?'dose non renseignée':m.insulin+' U';
+    item.textContent=(m.name.trim()||'Aliment non renseigné')+portion+weight+' · '+dose;
+    list.appendChild(item);
+  });
+  if(!entered.length){
+    const item=document.createElement('li');
+    item.textContent='Aucun aliment saisi';
+    list.appendChild(item);
+  }
+  document.getElementById('meal-preset-details').hidden=!hasMealData();
+  const names=entered.map(m=>m.name.trim()||'aliment non renseigné').join(', ');
+  const bonus=document.getElementById('bonus').value.trim();
+  document.getElementById('meal-current-summary').textContent=hasMealData()
+    ? 'Saisie conservée : '+[names,bonus?'bonus / malus '+bonus:''].filter(Boolean).join(' · ')
+    : '';
+}
+
+function setMealMode(mode){
+  mealMode=mode;
+  document.getElementById('meal-mode-menu').hidden=mode!=='menu';
+  document.getElementById('meal-manual').hidden=mode!=='manual';
+  document.getElementById('meal-preset').hidden=mode!=='modele'&&mode!=='custom';
+  renderMealPresetSummary();
+  if(mode==='modele'||mode==='custom'){
+    mealPresetPrevious='';
+    renderMealPresetChoices();
+  }
+}
+
+function renderMealPresetChoices(){
+  const select=document.getElementById('meal-preset-select');
+  const label=document.getElementById('meal-preset-label');
+  const status=document.getElementById('meal-preset-status');
+  const retry=document.getElementById('meal-preset-retry');
+  const isModel=mealMode==='modele';
+  const items=isModel?modeles:customFoods;
+  const ready=isModel?modelesLoadState==='ready':customFoodsReady;
+  const failed=isModel?modelesLoadState==='error':!document.getElementById('custom-food-retry').hidden;
+  label.textContent=isModel?'Choisir un modèle':'Choisir un aliment personnalisé';
+  select.textContent='';
+  const placeholder=document.createElement('option');
+  placeholder.value='';
+  placeholder.textContent=isModel?'— Choisir un modèle —':'— Choisir un aliment —';
+  select.appendChild(placeholder);
+  if(ready)items.forEach(item=>{
+    const option=document.createElement('option');
+    option.value=item.id;
+    option.textContent=isModel?item.nom:item.name;
+    select.appendChild(option);
+  });
+  select.disabled=!ready||!items.length;
+  mealPresetPrevious='';
+  status.textContent=failed?'Chargement impossible. Réessayez.'
+    : !ready?'Chargement en cours…'
+    : !items.length?(isModel?'Aucun modèle enregistré. Créez-en un dans « Manuel ».':'Aucun aliment personnalisé. Créez-en un dans « Manuel ».')
+    : '';
+  retry.hidden=!failed;
+}
+
+async function retryMealPreset(){
+  if(mealMode==='custom'){
+    await loadCustomFoods();
+  }else if(mealMode==='modele'){
+    try{await refreshModeles()}
+    catch(error){console.error('Chargement des modèles impossible :',error)}
+  }
+}
+
+function validPresetNumber(value){
+  if(value==null||value==='')return true;
+  if(typeof value!=='string'&&typeof value!=='number')return false;
+  const input=document.createElement('input');
+  input.type='number';input.min='0';input.step='any';input.value=String(value);
+  return input.value!==''&&input.validity.valid&&Number.isFinite(Number(value));
+}
+
+function selectMealPreset(){
+  const select=document.getElementById('meal-preset-select');
+  const id=select.value;
+  if(!id){select.value=mealPresetPrevious;return}
+  const item=(mealMode==='modele'?modeles:customFoods).find(entry=>entry.id===id);
+  if(!item){
+    document.getElementById('meal-preset-status').textContent='Ce choix n’est plus disponible. Revenez au menu et réessayez.';
+    select.value=mealPresetPrevious;
+    return;
+  }
+  if(mealMode==='modele'&&(!Array.isArray(item.repas)||!item.repas.length||!item.repas.every(r=>
+    r&&typeof r.name==='string'&&r.name.trim()&&
+    (r.portion==null||typeof r.portion==='string')&&
+    [r.grammes,r.insulin].every(validPresetNumber)
+  ))){
+    document.getElementById('meal-preset-status').textContent='Ce modèle contient des données invalides. Vérifiez-le dans « Manuel ».';
+    select.value=mealPresetPrevious;
+    return;
+  }
+  if(hasMealData()&&!confirm('Remplacer le repas et son bonus / malus actuellement saisis ?')){
+    select.value=mealPresetPrevious;
+    return;
+  }
+  if(mealMode==='modele'){
+    document.getElementById('modele-select').value=String(modeles.indexOf(item));
+    applyModeleData(item);
+  }else{
+    meals=[];
+    document.getElementById('meal-list').textContent='';
+    document.getElementById('bonus').value='';
+    addMeal();
+    addQuickFood(item.name,item,false);
+  }
+  mealPresetPrevious=id;
+  document.getElementById('meal-preset-status').textContent='';
+  updateTotal();
+  renderMealPresetSummary();
+}
+
+function updatePresetBonus(){
+  document.getElementById('bonus').value=document.getElementById('meal-preset-bonus').value;
+  updateTotal();
+  renderMealPresetSummary();
 }
 
 async function saveAsModele(){
@@ -503,7 +655,10 @@ function updateMeal(id,field,val){const m=meals.find(m=>m.id===id);if(m)m[field]
 function updateTotal(){
   const s=meals.reduce((a,m)=>a+(parseFloat(m.insulin)||0),0);
   const b=parseFloat(document.getElementById('bonus').value.replace(',','.'))||0;
-  document.getElementById('total-insulin').textContent=(Math.round((s+b)*10)/10)+' U';
+  const total=(Math.round((s+b)*10)/10)+' U';
+  document.getElementById('total-insulin').textContent=total;
+  document.getElementById('meal-preset-total').textContent=total;
+  document.getElementById('meal-preset-bonus').value=document.getElementById('bonus').value;
 }
 
 function collectData(){
@@ -611,6 +766,7 @@ function resetForm(){
   if(!saveInProgress)setSaveButtons(false,'↗ Enregistrer');
   document.getElementById('meal-list').innerHTML='';
   updateTotal();addMeal();
+  setMealMode('menu');
   const now=new Date();const yyyy=now.getFullYear(),mo=String(now.getMonth()+1).padStart(2,'0'),dd=String(now.getDate()).padStart(2,'0');
   document.getElementById('date').value=yyyy+'-'+mo+'-'+dd;
   const hh=String(now.getHours()).padStart(2,'0'),mm=String(now.getMinutes()).padStart(2,'0');
