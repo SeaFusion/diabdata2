@@ -261,14 +261,19 @@ function renderEntrySummary(){
   });
 }
 
-async function submitData(){
+function validateGlycemie(){
   const glycemie=document.getElementById('glycemie');
   if(!glycemie.validity.valid){
     goStep(1);
     glycemie.focus();
     glycemie.reportValidity();
-    return;
+    return false;
   }
+  return true;
+}
+
+async function submitData(){
+  if(!validateGlycemie()) return;
   const btn=document.getElementById('submit-btn');btn.disabled=true;btn.textContent='⏳ Envoi en cours…';
   try{
     await saveEntry(collectData());
@@ -764,6 +769,7 @@ let currentStep=1;
 const TOTAL_STEPS=5;
 
 function goStep(n){
+  if(currentStep===1&&n>1&&!validateGlycemie()) return;
   document.getElementById('step-'+currentStep).classList.remove('active');
   currentStep=n;
   document.getElementById('step-'+currentStep).classList.add('active');

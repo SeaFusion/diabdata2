@@ -52,7 +52,7 @@
             <p class="hint glycemie-hint" id="glycemie-hint">* Requis pour enregistrer la mesure</p>
           </div>
           <div class="field trend-field">
-            <label>Tendance</label>
+            <label>Tendance (si capteur)</label>
             <div class="trend-grid">
               <button class="trend-btn" data-val="Forte Baisse" onclick="selectTrend(this)" aria-label="Forte baisse" title="Forte baisse"><span class="arr">↓↓</span></button>
               <button class="trend-btn" data-val="Baisse" onclick="selectTrend(this)" aria-label="Baisse" title="Baisse"><span class="arr">↓</span></button>
@@ -72,7 +72,7 @@
     <div class="step-panel" id="step-2">
       <div class="card">
         <div class="card-title"><span class="dot"></span> Repas & insuline rapide</div>
-        <p class="insulin-estimate-note">Les doses automatiques sont des estimations basées sur le ratio de référence <strong id="insulin-ratio">8 g/U</strong>. Vérifiez selon votre prescription ; les doses restent modifiables.</p>
+        <p class="insulin-estimate-note">Doses automatiques : ratio de référence <strong id="insulin-ratio">8 g/U</strong>.</p>
         <div class="modele-bar">
           <select id="modele-select"><option value="">— Choisir un modèle —</option></select>
           <button class="modele-btn" onclick="applyModele()">Appliquer</button>

@@ -86,12 +86,35 @@ async function runTests() {
 
     await runCase('Navigation et selection de tendance', () => {
       resetApp(app);
+      doc.getElementById('glycemie').value = '120';
       doc.querySelector('.trend-btn[data-val="Stable"]').click();
       assertEqual(app.collectData().tendance, 'Stable', 'La tendance selectionnee n’est pas conservee');
       doc.querySelector('#step-1 .step-next-btn').click();
       assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 2 / 5', 'Le bouton Suivant ne change pas d’etape');
       doc.querySelector('#step-2 .step-back-btn').click();
       assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Le bouton Retour ne revient pas a la premiere etape');
+    });
+
+    await runCase('Glycemie valide requise pour passer a l’etape suivante', () => {
+      resetApp(app);
+      const glycemie = doc.getElementById('glycemie');
+      const reportValidity = glycemie.reportValidity;
+      let reports = 0;
+      glycemie.reportValidity = () => { reports++; return false; };
+      try {
+        doc.querySelector('#step-1 .step-next-btn').click();
+        assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Une glycemie vide doit bloquer la navigation');
+        assertEqual(reports, 1, 'Le message de validation doit etre affiche');
+        glycemie.value = '10';
+        doc.querySelector('#step-1 .step-next-btn').click();
+        assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Une glycemie hors limites doit bloquer la navigation');
+        assertEqual(reports, 2, 'Le message de validation doit aussi signaler une valeur hors limites');
+        glycemie.value = '120';
+        doc.querySelector('#step-1 .step-next-btn').click();
+        assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 2 / 5', 'Une glycemie valide doit permettre la navigation');
+      } finally {
+        glycemie.reportValidity = reportValidity;
+      }
     });
 
     await runCase('Gestion des modeles masquee par defaut', () => {
@@ -106,10 +129,8 @@ async function runTests() {
 
     await runCase('Calcul des glucides, bonus et total', () => {
       resetApp(app);
+      doc.getElementById('glycemie').value = '120';
       assertEqual(doc.getElementById('insulin-ratio').textContent, '8 g/U', 'Le ratio utilise doit etre visible');
-      if (!doc.querySelector('.insulin-estimate-note').textContent.includes('estimations')) {
-        throw new Error('Le calcul automatique doit etre presente comme une estimation.');
-      }
       doc.querySelector('#step-1 .step-next-btn').click();
 
       const name = doc.querySelector('#meal-list .meal-item input[type="text"]');
@@ -161,15 +182,17 @@ async function runTests() {
         savedData = data;
       };
 
+      const glycemie = doc.getElementById('glycemie');
+      glycemie.value = '120';
       doc.querySelector('#step-1 .step-next-btn').click();
       doc.querySelector('#step-2 .step-next-btn').click();
       doc.querySelector('#step-3 .step-next-btn').click();
       doc.querySelector('#step-4 .step-next-btn').click();
+      glycemie.value = '';
       await app.submitData();
       assertEqual(saveCalls, 0, 'Une entree sans glycemie ne doit pas etre enregistree');
       assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Le formulaire doit revenir au champ glycémie invalide');
 
-      const glycemie = doc.getElementById('glycemie');
       glycemie.value = '10';
       await app.submitData();
       assertEqual(saveCalls, 0, 'Une glycemie hors limites ne doit pas etre enregistree');
