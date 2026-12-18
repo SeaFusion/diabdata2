@@ -1,5 +1,6 @@
 let selectedTrend='', meals=[], slowEnabled=false, chartGly=null, chartIns=null;
 let reportDays=[], currentReportDayIndex=0, reportSwipeStartX=null, reportSwipeStartY=null;
+let reportLoadId=0, reportExportData=null, reportMailFile=null;
 const CARBS_PER_UNIT=8;
 const QUICK_FOOD_DEFAULTS=['pain blanc','riz blanc cuit','pates cuites','pomme de terre','banane','yaourt nature'];
 let recentFoods=[], recentFoodsLoadId=0, lastMealId=0;
@@ -782,6 +783,16 @@ function getReportPeriodDays(){
 }
 
 async function loadReport(preferredDate){
+  const loadId=++reportLoadId;
+  reportExportData=null;
+  reportMailFile=null;
+  document.getElementById('report-export-btn').disabled=true;
+  document.getElementById('report-mail-btn').disabled=true;
+  document.getElementById('report-share-btn').hidden=true;
+  document.getElementById('report-share-btn').disabled=false;
+  document.getElementById('report-mail-link').hidden=true;
+  document.getElementById('report-export-status').textContent='';
+  document.getElementById('report-export-status').classList.remove('export-error');
   document.getElementById('report-loading').style.display='block';
   document.getElementById('report-content').style.display='none';
   document.getElementById('report-error').style.display='none';
@@ -789,11 +800,12 @@ async function loadReport(preferredDate){
   try{
     const periodDays=getReportPeriodDays();
     const rows=await fetchEntries();
+    if(loadId!==reportLoadId)return;
     if(!rows.length){showReportErr('Aucune donnée enregistrée.');return}
     if(!renderReport(rows,preferredDate,periodDays)){
       showReportErr(`Aucune entrée sur les ${periodDays} derniers jours.`);
     }
-  }catch(e){showReportErr('Impossible de charger : '+e.message)}
+  }catch(e){if(loadId===reportLoadId)showReportErr('Impossible de charger : '+e.message)}
 }
 
 function showReportErr(msg){
@@ -1134,10 +1146,13 @@ function renderReport(rows,preferredDate,periodDays){
     date:String(r['Date']||r['date']||''),
     heure:String(r['Heure']||r['heure']||''),
     glycemie:parseFloat(r['Glycémie (mg/dL)']||r['glycemie']||r['Glycemie']||0),
+    glycemieSource:String(r['Glycémie (mg/dL)']??r['glycemie']??r['Glycemie']??''),
     tendance:String(r['Tendance']||r['tendance']||''),
     insuline:parseFloat(r['Total insuline (U)']||r['total_insuline']||r['Total insuline']||0),
+    insulineSource:String(r['Total insuline (U)']??r['total_insuline']??r['Total insuline']??''),
     bonus:String(r['Bonus/Malus']||r['bonus']||''),
     insuline_lente:parseFloat(r['Insuline lente (U)']||r['insuline_lente']||0),
+    insulineLenteSource:String(r['Insuline lente (U)']??r['insuline_lente']??''),
     activite:String(r['Activité']||r['activite']||''),
     repas:String(r['Repas']||r['repas']||''),
     notes:String(r['Notes']||r['notes']||'')
@@ -1163,15 +1178,266 @@ function renderReport(rows,preferredDate,periodDays){
     entries:grouped[d].sort((a,b)=>a.heure.localeCompare(b.heure)),
     allEntries:grouped[d]
   }));
-
   currentReportDayIndex=preferredDate?reportDays.findIndex(day=>day.date===preferredDate):-1;
   if(currentReportDayIndex<0)currentReportDayIndex=Math.max(0,reportDays.length-1);
   renderReportDay();
   setupReportSwipe();
 
+  reportExportData={days:periodDays,firstDayKey,lastDayKey,average:avg,measurementCount:gv.length,reportDays};
+  document.getElementById('report-export-btn').disabled=false;
+  document.getElementById('report-mail-btn').disabled=false;
   document.getElementById('report-loading').style.display='none';
   document.getElementById('report-content').style.display='block';
   return true;
+}
+
+function buildReportPdf(data,daysFittingOnPage=new Set(),entriesFittingOnPage=new Set()){
+  const content=[
+    {
+      table:{widths:['*'],body:[[{stack:[
+        {text:'DIAB’DATA',style:'brand'},
+        {text:'Journal des glycémies',style:'title'},
+        {text:`Bilan des ${data.days} derniers jours`,style:'subtitle'},
+        {text:`Du ${humanDateLabel(data.firstDayKey)} au ${humanDateLabel(data.lastDayKey)}`,style:'period'}
+      ],fillColor:'#244c5d'}]]},
+      layout:{hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>18,paddingRight:()=>18,paddingTop:()=>15,paddingBottom:()=>15},
+      margin:[0,0,0,16]
+    },
+    {text:'EN UN COUP D’ŒIL',style:'eyebrow',margin:[0,0,0,7]},
+    {
+      table:{widths:['*','*','*'],body:[[
+        {stack:[{text:'MOYENNE SAISIE',style:'statLabel'},{text:data.average==='—'?'Non disponible':data.average+' mg/dL',style:'statValue'}]},
+        {stack:[{text:'MESURES',style:'statLabel'},{text:String(data.measurementCount),style:'statValue'}]},
+        {stack:[{text:'JOURS AVEC ENTRÉES',style:'statLabel'},{text:String(data.reportDays.length),style:'statValue'}]}
+      ]]},
+      layout:{hLineWidth:()=>0,vLineWidth:()=>0,fillColor:()=> '#eef5f7',paddingLeft:()=>12,paddingRight:()=>12,paddingTop:()=>10,paddingBottom:()=>10}
+    },
+    {text:'Moyenne des mesures enregistrées dans le journal, non une moyenne continue du capteur.',style:'note'},
+    {text:'Détail des journées',style:'section'}
+  ];
+  const field=(label,value)=>({text:[{text:label+'  ',bold:true,color:'#36596a'},value],lineHeight:1.2});
+  const dose=value=>{
+    if(!value.trim())return 'Non renseignée';
+    return Number(value.replace(',','.'))===0?value+' U (valeur nulle ou non précisée)':value+' U';
+  };
+  data.reportDays.forEach(day=>{
+    const dayContent=[{
+      table:{widths:['*','auto'],body:[[
+        {text:humanDateLabel(day.date),style:'day'},
+        {text:`${day.entries.length} entrée${day.entries.length>1?'s':''}`,style:'dayCount'}
+      ]]},
+      layout:{hLineWidth:()=>0,vLineWidth:()=>0,fillColor:()=> '#dcecef',paddingLeft:()=>11,paddingRight:()=>11,paddingTop:()=>8,paddingBottom:()=>8},
+      margin:[0,13,0,7],headlineLevel:1
+    }];
+    day.entries.forEach((entry,index)=>{
+      const glucose=entry.glycemieSource.trim();
+      const glucoseLabel=!glucose?'Non renseignée':Number(glucose.replace(',','.'))===0?'Non renseignée (valeur enregistrée : '+glucose+')':glucose+' mg/dL';
+      const rows=[[
+        {columns:[
+          {width:'22%',stack:[
+            {text:'DATE / HEURE',style:'cardLabel'},
+            {text:day.date.split('-').reverse().join('/')+'\n'+(entry.heure||'Heure non renseignée'),style:'cardValue'}
+          ]},
+          {width:'36%',stack:[{text:'GLYCÉMIE',style:'cardLabel'},{text:glucoseLabel,style:'glucoseValue'}]},
+          {width:'*',stack:[{text:'INSULINE RAPIDE TOTALE',style:'cardLabel'},{text:dose(entry.insulineSource),style:'cardValue'}]}
+        ],columnGap:10}
+      ]];
+      if(entry.tendance.trim())rows.push([field('Tendance',entry.tendance)]);
+      if(entry.repas.trim())rows.push([field('Repas',entry.repas.split('|').map(item=>item.trim()).join('\n'))]);
+      if(entry.bonus.trim())rows.push([field('Bonus / malus',entry.bonus)]);
+      rows.push([field('Insuline lente',dose(entry.insulineLenteSource))]);
+      if(entry.activite.trim())rows.push([field('Activité',entry.activite)]);
+      if(entry.notes.trim())rows.push([field('Notes',entry.notes)]);
+      const card={
+        table:{headerRows:1,widths:['*'],body:rows},
+        layout:{
+          hLineWidth:(i,node)=>i===0||i===node.table.body.length ? .7 : 0,
+          vLineWidth:()=>.7,
+          hLineColor:()=> '#d6e3e7',
+          vLineColor:()=> '#d6e3e7',
+          fillColor:i=>i===0?'#f2f7f9':'#ffffff',
+          paddingLeft:()=>11,paddingRight:()=>11,paddingTop:()=>5,paddingBottom:()=>5
+        },
+        margin:[0,0,0,8]
+      };
+      const entryKey=day.date+'-'+index;
+      dayContent.push({id:'report-entry-'+entryKey,stack:[card],unbreakable:entriesFittingOnPage.has(entryKey)});
+    });
+    content.push({id:'report-day-'+day.date,stack:dayContent,unbreakable:daysFittingOnPage.has(day.date)});
+  });
+  return {
+    info:{title:'Journal des glycémies'},
+    pageSize:'A4',
+    pageMargins:[42,42,42,50],
+    footer:(currentPage,pageCount)=>({columns:[
+      {text:'DIAB’DATA  ·  Journal des glycémies',color:'#708895'},
+      {text:`${currentPage} / ${pageCount}`,alignment:'right',color:'#708895'}
+    ],fontSize:8,margin:[42,12,42,0]}),
+    defaultStyle:{font:'Roboto',fontSize:10,color:'#1f2937',lineHeight:1.15},
+    styles:{
+      brand:{fontSize:9,bold:true,color:'#a6d9df',characterSpacing:1,margin:[0,0,0,7]},
+      title:{fontSize:21,bold:true,color:'#ffffff',margin:[0,0,0,5]},
+      subtitle:{fontSize:12,bold:true,color:'#e6f4f4',margin:[0,0,0,4]},
+      period:{fontSize:9,color:'#d4e9ec'},
+      eyebrow:{fontSize:9,bold:true,color:'#526f7c',characterSpacing:.6},
+      statLabel:{fontSize:8,bold:true,color:'#526f7c',margin:[0,0,0,5]},
+      statValue:{fontSize:14,bold:true,color:'#244c5d'},
+      note:{fontSize:9,color:'#526272',margin:[0,7,0,8]},
+      section:{fontSize:15,bold:true,color:'#244c5d',margin:[0,8,0,0]},
+      day:{fontSize:11,bold:true,color:'#244c5d'},
+      dayCount:{fontSize:9,color:'#526f7c',alignment:'right'},
+      cardLabel:{fontSize:8,bold:true,color:'#647e8a',margin:[0,0,0,4]},
+      cardValue:{fontSize:10,bold:true,color:'#243e4a'},
+      glucoseValue:{fontSize:13,bold:true,color:'#244c5d'}
+    },
+    pageBreakBefore:(node,nodes)=>node.headlineLevel===1&&nodes.getFollowingNodesOnPage().length===0,
+    content
+  };
+}
+
+async function measureReportGroups(definition,groups,prefix){
+  const measured=new Set(), fitting=new Set();
+  if(!groups.length)return fitting;
+  // Measure on an empty page so oversized content can still span pages.
+  groups.forEach(group=>{group.stack[0].pageBreak='before'});
+  definition.pageBreakBefore=node=>{
+    if(node.id&&node.id.startsWith(prefix)){
+      const key=node.id.slice(prefix.length);
+      measured.add(key);
+      if(node.pageNumbers.length===1)fitting.add(key);
+    }
+    return false;
+  };
+  await pdfMake.createPdf(definition).getStream();
+  if(measured.size!==groups.length)throw new Error('Impossible de vérifier la pagination du PDF.');
+  return fitting;
+}
+
+async function measureReportDays(data){
+  const definition=buildReportPdf(data);
+  const groups=definition.content.filter(item=>item.id&&item.id.startsWith('report-day-'));
+  return measureReportGroups(definition,groups,'report-day-');
+}
+
+async function measureReportEntries(data,daysFittingOnPage){
+  const definition=buildReportPdf(data);
+  const groups=definition.content
+    .filter(item=>item.id&&item.id.startsWith('report-day-')&&!daysFittingOnPage.has(item.id.slice('report-day-'.length)))
+    .flatMap(day=>day.stack.filter(item=>item.id&&item.id.startsWith('report-entry-')));
+  definition.content=groups;
+  return measureReportGroups(definition,groups,'report-entry-');
+}
+
+function assertReportExportCurrent(data){
+  if(!data||reportExportData!==data||data.days!==getReportPeriodDays()||data.lastDayKey!==localDateKey(new Date())){
+    throw new Error('Actualisez le bilan avant de l’exporter.');
+  }
+}
+
+async function createReportPdf(data){
+  assertReportExportCurrent(data);
+  if(typeof pdfMake==='undefined')throw new Error('Le module PDF est indisponible. Vérifiez votre connexion puis rechargez la page.');
+  const daysFittingOnPage=await measureReportDays(data);
+  const entriesFittingOnPage=await measureReportEntries(data,daysFittingOnPage);
+  const pdf=pdfMake.createPdf(buildReportPdf(data,daysFittingOnPage,entriesFittingOnPage));
+  const stream=await pdf.getStream();
+  // pdfmake's embedded font otherwise silently drops unsupported characters.
+  const font=stream._font&&stream._font.font;
+  if(!font||typeof font.hasGlyphForCodePoint!=='function')throw new Error('Impossible de vérifier les caractères du PDF.');
+  const fields=['heure','glycemieSource','tendance','repas','bonus','insulineSource','insulineLenteSource','activite','notes'];
+  const unsupported=data.reportDays.some(day=>day.entries.some(entry=>
+    fields.some(key=>Array.from(entry[key]).some(char=>!'\n\r\t'.includes(char)&&!font.hasGlyphForCodePoint(char.codePointAt(0))))
+  ));
+  if(unsupported)throw new Error('Certaines données contiennent des caractères non pris en charge (par exemple des émojis). Le PDF n’a pas été enregistré afin de ne pas masquer ces informations.');
+  const filename=`bilan-glycemies-${data.firstDayKey}-au-${data.lastDayKey}.pdf`;
+  assertReportExportCurrent(data);
+  return {pdf,filename};
+}
+
+function setReportExportBusy(busy){
+  document.getElementById('report-export-btn').disabled=busy;
+  document.getElementById('report-mail-btn').disabled=busy;
+  document.getElementById('report-share-btn').disabled=busy;
+}
+
+function reportExportError(error){
+  console.error('Export PDF impossible :',error);
+  const status=document.getElementById('report-export-status');
+  status.classList.add('export-error');
+  status.textContent='Impossible de générer le PDF : '+(error.message||String(error));
+}
+
+async function exportReportPdf(){
+  const status=document.getElementById('report-export-status');
+  const data=reportExportData;
+  status.textContent='';
+  status.classList.remove('export-error');
+  try{
+    setReportExportBusy(true);
+    status.textContent='Préparation du PDF…';
+    const {pdf,filename}=await createReportPdf(data);
+    await pdf.download(filename);
+    if(reportExportData===data)status.textContent='PDF généré. Vérifiez le téléchargement et son contenu avant de le partager.';
+  }catch(error){
+    if(reportExportData===data)reportExportError(error);
+  }finally{
+    if(reportExportData===data&&data)setReportExportBusy(false);
+  }
+}
+
+async function prepareReportMail(){
+  const data=reportExportData;
+  const status=document.getElementById('report-export-status');
+  reportMailFile=null;
+  document.getElementById('report-share-btn').hidden=true;
+  document.getElementById('report-mail-link').hidden=true;
+  status.classList.remove('export-error');
+  status.textContent='Préparation du PDF…';
+  setReportExportBusy(true);
+  try{
+    const {pdf,filename}=await createReportPdf(data);
+    const blob=await pdf.getBlob();
+    assertReportExportCurrent(data);
+    const file=typeof File==='function'?new File([blob],filename,{type:'application/pdf'}):null;
+    if(file&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]})){
+      reportMailFile={file,data};
+      document.getElementById('report-share-btn').hidden=false;
+      status.textContent='PDF prêt. Vérifiez son contenu, puis choisissez votre application mail dans le menu de partage.';
+    }else{
+      await pdf.download(filename);
+      if(reportExportData!==data)return;
+      document.getElementById('report-mail-link').hidden=false;
+      status.textContent='Partage direct indisponible : vérifiez le PDF téléchargé, puis joignez-le manuellement à votre mail.';
+    }
+  }catch(error){
+    if(reportExportData===data)reportExportError(error);
+  }finally{
+    if(reportExportData===data&&data)setReportExportBusy(false);
+  }
+}
+
+async function shareReportMail(){
+  const prepared=reportMailFile;
+  const status=document.getElementById('report-export-status');
+  try{
+    if(!prepared)throw new Error('Préparez à nouveau le PDF.');
+    assertReportExportCurrent(prepared.data);
+    setReportExportBusy(true);
+    status.classList.remove('export-error');
+    await navigator.share({files:[prepared.file],title:'Bilan des glycémies'});
+    if(reportMailFile===prepared)status.textContent='Vérifiez la pièce jointe et le destinataire dans votre application mail avant l’envoi.';
+  }catch(error){
+    if(reportMailFile!==prepared)return;
+    if(error.name==='AbortError'){
+      status.textContent='Partage annulé. Vous pouvez réessayer.';
+    }else{
+      console.error('Partage du PDF impossible :',error);
+      status.classList.add('export-error');
+      status.textContent='Impossible de partager le PDF : '+(error.message||String(error))+'. Réessayez ou utilisez « Exporter PDF » pour le joindre manuellement.';
+    }
+  }finally{
+    if(prepared&&reportMailFile===prepared)setReportExportBusy(false);
+  }
 }
 
 let activeRecognition = null;

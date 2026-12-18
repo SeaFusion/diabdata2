@@ -28,6 +28,30 @@ Les règles Firestore doivent limiter l'accès à
 `users/{uid}/alimentsPersonnalises` à l'utilisateur authentifié correspondant.
 Vérifier ces règles dans le projet Firebase avant utilisation.
 
+## Export du bilan en PDF
+
+Dans « Bilan », choisissez une période puis utilisez « Exporter PDF ». Le PDF
+contient toutes les entrées de la période, pas seulement la journée affichée.
+Chaque journée tient sur une même page lorsque sa longueur le permet ; une
+journée plus longue se poursuit sur les pages suivantes. Ses entrées sont
+également regroupées quand elles tiennent sur une page.
+La moyenne correspond aux mesures enregistrées dans le journal et non à une
+moyenne continue du capteur. Une dose enregistrée à zéro peut aussi signifier
+qu'elle n'a pas été précisée.
+
+« Envoi mail » prépare le même PDF. Sur un appareil compatible, choisissez
+ensuite votre application mail dans le menu de partage pour joindre le fichier.
+Sinon, le PDF est téléchargé et doit être joint manuellement au message.
+Vérifiez le destinataire et la pièce jointe avant l'envoi.
+
+Le PDF est créé dans le navigateur sans envoyer les données à un service
+d'export ; la bibliothèque PDF est chargée depuis un CDN et nécessite une
+connexion. Le fichier contient des données de santé : vérifiez son contenu
+avant de le partager et conservez-le dans un endroit adapté.
+Si certaines données contiennent des caractères que la police PDF ne peut pas
+afficher (par exemple certains émojis), l'export est interrompu et ces données
+restent dans le journal.
+
 ## Tests de non-regression
 
 Servir la racine du projet avec un serveur web statique (par exemple l'extension

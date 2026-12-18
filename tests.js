@@ -80,6 +80,20 @@ function dateKeyDaysAgo(app, daysAgo) {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+function mockReportPdf(definition, download, hasGlyphForCodePoint = () => true) {
+  return {
+    getStream: async () => {
+      definition.content.filter(item => item.id && (item.id.startsWith('report-day-') || item.id.startsWith('report-entry-'))).forEach(group => {
+        if (group.stack[0].pageBreak === 'before') {
+          definition.pageBreakBefore({ id: group.id, pageNumbers: [1] });
+        }
+      });
+      return { _font: { font: { hasGlyphForCodePoint } } };
+    },
+    download
+  };
+}
+
 async function runTests() {
   summary.textContent = 'Tests en cours...';
 
@@ -789,6 +803,262 @@ async function runTests() {
       await new Promise(resolve => setTimeout(resolve, 0));
       assertEqual(deletedDayIds.join(','), 'entry-today-empty', 'La suppression journaliere doit inclure toutes les entrees du jour');
       assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(yesterdayKey), 'Le bilan doit revenir au jour precedent apres suppression de toute la journee');
+    });
+
+    await runCase('Export PDF de toute la periode selectionnee', async () => {
+      const today = dateKeyDaysAgo(app, 0);
+      const sixDaysAgo = dateKeyDaysAgo(app, 6);
+      const tenDaysAgo = dateKeyDaysAgo(app, 10);
+      const future = dateKeyDaysAgo(app, -1);
+      app.fetchEntries = async () => [
+        { date: today, heure: '12:00', glycemie: 125, tendance: 'Stable', repas: 'pâtes (160g): 5U', bonus: '+1', total_insuline: 6, insuline_lente: 0, activite: 'marche', notes: 'Note accentuée' },
+        { date: today, heure: '08:00', glycemie: 110, notes: 'Matinée' },
+        { date: sixDaysAgo, heure: '08:00', glycemie: 0, notes: 'Mesure absente' },
+        { date: tenDaysAgo, heure: '09:00', glycemie: 90, notes: 'Ancienne entrée' },
+        { date: future, heure: '10:00', glycemie: 200, notes: 'Entrée future' }
+      ];
+      const period = doc.getElementById('report-period');
+      const button = doc.getElementById('report-export-btn');
+      const pdfLibrary = app.pdfMake;
+      let documentDefinition, filename;
+      app.pdfMake = { createPdf: definition => {
+        documentDefinition = definition;
+        return mockReportPdf(definition, async name => { filename = name; });
+      } };
+      try {
+        period.value = '7';
+        await app.loadReport();
+        assertEqual(button.disabled, false, 'L’export doit etre disponible pour un bilan charge');
+        await app.exportReportPdf();
+        let content = JSON.stringify(documentDefinition.content);
+        for (const value of ['125 mg/dL', 'pâtes (160g): 5U', '+1', '6 U', 'marche', 'Note accentuée', 'Mesure absente', 'valeur nulle ou non précisée']) {
+          if (!content.includes(value)) throw new Error('Donnée manquante dans le PDF : ' + value);
+        }
+        if (!(content.indexOf('Mesure absente') < content.indexOf('Matinée') && content.indexOf('Matinée') < content.indexOf('Note accentuée'))) {
+          throw new Error('Les journées et les mesures doivent suivre l’ordre chronologique.');
+        }
+        if (!content.includes(today.split('-').reverse().join('/') + '\\n12:00')) {
+          throw new Error('La date et l’heure doivent accompagner chaque mesure, meme sur plusieurs pages.');
+        }
+        if (content.includes('Ancienne entrée') || content.includes('Entrée future')) {
+          throw new Error('Le PDF ne doit inclure que les jours de la periode choisie.');
+        }
+        if (!content.includes('Non renseignée (valeur enregistrée : 0)')) throw new Error('Une glycémie absente ne doit pas devenir une mesure de 0 mg/dL.');
+        if (!filename.includes(sixDaysAgo) || !filename.includes(today)) throw new Error('Le nom du PDF doit indiquer les limites de la periode.');
+        period.value = '15';
+        await app.loadReport();
+        await app.exportReportPdf();
+        content = JSON.stringify(documentDefinition.content);
+        if (!content.includes('Ancienne entrée')) throw new Error('La periode de 15 jours doit inclure les entrees supplementaires.');
+        period.value = '7';
+        app.fetchEntries = async () => [];
+        await app.loadReport();
+        assertEqual(button.disabled, true, 'Un bilan vide ne doit pas proposer d’export');
+      } finally {
+        app.pdfMake = pdfLibrary;
+      }
+    });
+
+    await runCase('Export PDF et chargements concurrents', async () => {
+      const period = doc.getElementById('report-period');
+      const button = doc.getElementById('report-export-btn');
+      const today = dateKeyDaysAgo(app, 0);
+      let finishSlow;
+      app.fetchEntries = () => new Promise(resolve => { finishSlow = resolve; });
+      period.value = '7';
+      const slow = app.loadReport();
+      assertEqual(button.disabled, true, 'L’export doit etre bloque pendant le chargement');
+      period.value = '90';
+      app.fetchEntries = async () => [{ date: today, heure: '08:00', glycemie: 123 }];
+      await app.loadReport();
+      finishSlow([{ date: today, heure: '08:00', glycemie: 300 }]);
+      await slow;
+      assertEqual(doc.getElementById('avg-gly').textContent, '123', 'Une ancienne requete ne doit pas remplacer la periode courante');
+      const pdfLibrary = app.pdfMake;
+      let documentDefinition;
+      app.pdfMake = { createPdf: definition => {
+        documentDefinition = definition;
+        return mockReportPdf(definition, async () => {});
+      } };
+      try {
+        await app.exportReportPdf();
+        if (!JSON.stringify(documentDefinition.content).includes('123 mg/dL')) throw new Error('Le PDF doit utiliser le bilan le plus recent.');
+        period.value = '7';
+        await app.exportReportPdf();
+        if (!doc.getElementById('report-export-status').textContent.includes('Actualisez')) throw new Error('Un bilan perime ne doit pas etre exporte.');
+      } finally {
+        app.pdfMake = pdfLibrary;
+      }
+    });
+
+    await runCase('Pagination des journees du PDF', async () => {
+      const emptyEntry = { heure: '08:00', glycemieSource: '120', tendance: '', repas: '', bonus: '', insulineSource: '', insulineLenteSource: '', activite: '', notes: '' };
+      const data = {
+        days: 7, firstDayKey: '2026-12-12', lastDayKey: '2026-12-18', average: 120, measurementCount: 2,
+        reportDays: [
+          { date: '2026-12-17', entries: [emptyEntry] },
+          { date: '2026-12-18', entries: [emptyEntry] }
+        ]
+      };
+      const pdfLibrary = app.pdfMake;
+      app.pdfMake = { createPdf: definition => ({
+        getStream: async () => {
+          definition.content.filter(item => item.id && item.id.startsWith('report-day-')).forEach((group, index) => {
+            assertEqual(group.stack[0].pageBreak, 'before', 'Chaque journee doit etre mesuree sur une page vierge');
+            definition.pageBreakBefore({ id: group.id, pageNumbers: index === 0 ? [1] : [2, 3] });
+          });
+        }
+      }) };
+      try {
+        const fitting = await app.measureReportDays(data);
+        const groups = app.buildReportPdf(data, fitting).content.filter(item => item.id && item.id.startsWith('report-day-'));
+        assertEqual(groups[0].unbreakable, true, 'Une journee qui tient sur une page doit rester groupee');
+        assertEqual(groups[1].unbreakable, false, 'Une longue journee doit pouvoir continuer sur plusieurs pages');
+      } finally {
+        app.pdfMake = pdfLibrary;
+      }
+    });
+
+    await runCase('Pagination des entrees du PDF', async () => {
+      const entry = { heure: '08:00', glycemieSource: '120', tendance: '', repas: '', bonus: '', insulineSource: '', insulineLenteSource: '', activite: '', notes: '' };
+      const data = {
+        days: 7, firstDayKey: '2026-12-12', lastDayKey: '2026-12-18', average: 120, measurementCount: 3,
+        reportDays: [
+          { date: '2026-12-17', entries: [entry] },
+          { date: '2026-12-18', entries: [entry, entry] }
+        ]
+      };
+      const pdfLibrary = app.pdfMake;
+      app.pdfMake = { createPdf: definition => ({
+        getStream: async () => {
+          assertEqual(definition.content.length, 2, 'Seules les entrees des longues journees doivent etre mesurees');
+          definition.content.forEach((group, index) => {
+            assertEqual(group.stack[0].pageBreak, 'before', 'Chaque entree doit etre mesuree sur une page vierge');
+            definition.pageBreakBefore({ id: group.id, pageNumbers: index === 0 ? [1] : [2, 3] });
+          });
+        }
+      }) };
+      try {
+        const fittingDays = new Set(['2026-12-17']);
+        const fittingEntries = await app.measureReportEntries(data, fittingDays);
+        const groups = app.buildReportPdf(data, fittingDays, fittingEntries).content.filter(item => item.id && item.id.startsWith('report-day-'));
+        assertEqual(groups[0].unbreakable, true, 'La journee courte doit rester groupee');
+        assertEqual(groups[1].stack[1].unbreakable, true, 'Une entree qui tient sur une page doit rester groupee');
+        assertEqual(groups[1].stack[2].unbreakable, false, 'Une entree plus longue doit pouvoir continuer sur plusieurs pages');
+      } finally {
+        app.pdfMake = pdfLibrary;
+      }
+    });
+
+    await runCase('Preparation et partage du PDF par mail', async () => {
+      const period = doc.getElementById('report-period');
+      period.value = '7';
+      app.fetchEntries = async () => [{ date: dateKeyDaysAgo(app, 0), heure: '12:00', glycemie: 120, notes: 'Note fictive' }];
+      await app.loadReport();
+      const pdfLibrary = app.pdfMake;
+      const navigatorProperties = ['share', 'canShare'].map(key => [key, Object.getOwnPropertyDescriptor(app.navigator, key)]);
+      let downloaded = '', shared;
+      app.pdfMake = { createPdf: definition => ({
+        ...mockReportPdf(definition, async name => { downloaded = name; }),
+        getBlob: async () => new app.Blob(['PDF fictif'], { type: 'application/pdf' })
+      }) };
+      Object.defineProperty(app.navigator, 'canShare', { configurable: true, value: ({ files }) => files[0].type === 'application/pdf' });
+      Object.defineProperty(app.navigator, 'share', { configurable: true, value: async data => { shared = data; } });
+      try {
+        await app.prepareReportMail();
+        assertEqual(doc.getElementById('report-share-btn').hidden, false, 'Le partage du fichier doit etre propose');
+        assertEqual(downloaded, '', 'Le partage direct ne doit pas telecharger le PDF');
+        await app.shareReportMail();
+        assertEqual(shared.files.length, 1, 'Un seul PDF doit etre joint');
+        assertEqual(shared.files[0].type, 'application/pdf', 'La piece jointe doit etre un PDF');
+        if (!shared.files[0].name.includes(dateKeyDaysAgo(app, 0))) throw new Error('Le nom du PDF doit indiquer la periode.');
+        assertEqual(await shared.files[0].text(), 'PDF fictif', 'La piece jointe doit contenir le PDF genere');
+        Object.defineProperty(app.navigator, 'share', { configurable: true, value: async () => { throw new Error('Partage refusé'); } });
+        await app.shareReportMail();
+        if (!doc.getElementById('report-export-status').textContent.includes('Partage refusé')) throw new Error('Une erreur de partage doit etre signalee.');
+        assertEqual(doc.getElementById('report-share-btn').disabled, false, 'Une erreur doit permettre de reessayer');
+        Object.defineProperty(app.navigator, 'share', { configurable: true, value: async () => { throw new app.DOMException('Annulé', 'AbortError'); } });
+        await app.shareReportMail();
+        if (!doc.getElementById('report-export-status').textContent.includes('annulé')) throw new Error('L’annulation du partage doit etre signalee.');
+        await app.loadReport();
+        assertEqual(doc.getElementById('report-share-btn').hidden, true, 'Un nouveau bilan doit effacer le fichier prepare');
+        Object.defineProperty(app.navigator, 'canShare', { configurable: true, value: () => false });
+        await app.prepareReportMail();
+        if (!downloaded.endsWith('.pdf')) throw new Error('Le PDF doit etre telecharge si le partage est indisponible.');
+        assertEqual(doc.getElementById('report-mail-link').hidden, false, 'Un lien mail doit etre propose');
+        if (!doc.getElementById('report-export-status').textContent.includes('manuellement')) throw new Error('La piece jointe manuelle doit etre expliquee.');
+      } finally {
+        app.pdfMake = pdfLibrary;
+        navigatorProperties.forEach(([key, descriptor]) => {
+          if (descriptor) Object.defineProperty(app.navigator, key, descriptor);
+          else delete app.navigator[key];
+        });
+      }
+    });
+
+    await runCase('Preparation mail et changement de bilan', async () => {
+      const period = doc.getElementById('report-period');
+      period.value = '7';
+      app.fetchEntries = async () => [{ date: dateKeyDaysAgo(app, 0), heure: '12:00', glycemie: 120 }];
+      await app.loadReport();
+      const pdfLibrary = app.pdfMake;
+      let finishBlob, notifyBlob;
+      const blobRequested = new Promise(resolve => { notifyBlob = resolve; });
+      app.pdfMake = { createPdf: definition => ({
+        ...mockReportPdf(definition, async () => { throw new Error('Un ancien PDF ne doit pas etre telecharge.'); }),
+        getBlob: () => { notifyBlob(); return new Promise(resolve => { finishBlob = resolve; }); }
+      }) };
+      try {
+        const preparation = app.prepareReportMail();
+        await blobRequested;
+        period.value = '15';
+        await app.loadReport();
+        finishBlob(new app.Blob(['ancien PDF']));
+        await preparation;
+        assertEqual(doc.getElementById('report-share-btn').hidden, true, 'Un ancien PDF ne doit pas etre partage');
+        assertEqual(doc.getElementById('report-mail-link').hidden, true, 'Un ancien PDF ne doit pas etre propose par mail');
+        assertEqual(doc.getElementById('report-mail-btn').disabled, false, 'Le nouveau bilan doit rester disponible');
+      } finally {
+        app.pdfMake = pdfLibrary;
+      }
+    });
+
+    await runCase('Export PDF sans perte de caracteres', async () => {
+      const period = doc.getElementById('report-period');
+      period.value = '7';
+      app.fetchEntries = async () => [{ date: dateKeyDaysAgo(app, 0), heure: '12:00', glycemie: 120, notes: 'Note 🍎' }];
+      await app.loadReport();
+      const pdfLibrary = app.pdfMake;
+      let downloaded = false;
+      app.pdfMake = { createPdf: definition => mockReportPdf(definition, async () => { downloaded = true; }, code => code !== 0x1f34e) };
+      try {
+        await app.exportReportPdf();
+        assertEqual(downloaded, false, 'Le PDF ne doit pas masquer les caracteres non pris en charge');
+        if (!doc.getElementById('report-export-status').textContent.includes('caractères non pris en charge')) {
+          throw new Error('Les caracteres non pris en charge doivent etre signales.');
+        }
+        await app.prepareReportMail();
+        assertEqual(doc.getElementById('report-share-btn').hidden, true, 'Un PDF incomplet ne doit pas etre partage');
+        if (!doc.getElementById('report-export-status').textContent.includes('caractères non pris en charge')) {
+          throw new Error('Les caracteres non pris en charge doivent aussi bloquer l’envoi mail.');
+        }
+      } finally {
+        app.pdfMake = pdfLibrary;
+      }
+    });
+
+    await runCase('Export PDF sans bibliotheque disponible', async () => {
+      const pdfLibrary = app.pdfMake;
+      try {
+        app.pdfMake = undefined;
+        await app.exportReportPdf();
+        if (!doc.getElementById('report-export-status').textContent.includes('module PDF est indisponible')) {
+          throw new Error('Une bibliotheque PDF indisponible doit etre signalee.');
+        }
+        assertEqual(doc.getElementById('report-export-btn').disabled, false, 'Une erreur doit permettre de reessayer');
+      } finally {
+        app.pdfMake = pdfLibrary;
+      }
     });
   } catch (error) {
     failed++;
