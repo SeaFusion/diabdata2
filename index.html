@@ -66,9 +66,10 @@
         </div>
       </div>
       <div class="step-nav">
-        <button type="button" class="step-save-btn" id="quick-submit-btn" onclick="submitData(true)">↗ Enregistrer</button>
+        <button type="button" class="step-save-btn" id="quick-submit-btn" onclick="openSummary()">↗ Enregistrer *</button>
         <button class="step-next-btn" onclick="goStep(2)">Suivant →</button>
       </div>
+      <p class="hint quick-save-hint">* Affiche le résumé avant l’enregistrement.</p>
     </div>
 
     <!-- Étape 2 : Activité physique et notes -->
@@ -89,9 +90,10 @@
       </div>
       <div class="step-nav step-activity-nav">
         <button class="step-back-btn" onclick="goStep(1)">← Retour</button>
-        <button type="button" class="step-save-btn" id="activity-submit-btn" onclick="submitData(true)">↗ Enregistrer</button>
+        <button type="button" class="step-save-btn" id="activity-submit-btn" onclick="openSummary()">↗ Enregistrer *</button>
         <button class="step-next-btn" onclick="goStep(3)">Suivant →</button>
       </div>
+      <p class="hint quick-save-hint">* Affiche le résumé avant l’enregistrement.</p>
     </div>
 
     <!-- Étape 3 : Repas & insuline rapide -->
@@ -196,7 +198,7 @@
         <button class="reset-btn" onclick="resetForm()">Réinitialiser le formulaire</button>
       </div>
       <div class="step-nav">
-        <button class="step-back-btn" onclick="goStep(4)">← Retour</button>
+        <button class="step-back-btn" onclick="goBackFromSummary()">← Retour</button>
       </div>
     </div>
   </div>

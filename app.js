@@ -573,16 +573,13 @@ function setSaveButtons(disabled,text){
   ['quick-submit-btn','activity-submit-btn','submit-btn'].forEach(id=>{
     const button=document.getElementById(id);
     button.disabled=disabled;
-    button.textContent=text;
+    button.textContent=text==='↗ Enregistrer'&&id!=='submit-btn'?text+' *':text;
   });
 }
 
-async function submitData(quick=false){
+async function submitData(){
   if(saveInProgress||!validateGlycemie()) return;
   const data=collectData();
-  const hasOtherData=meals.some(m=>m.name.trim()||m.grammes||m.insulin!=='')||
-    data.bonus||slowEnabled||(currentStep===1&&(data.activite.trim()||data.notes.trim()));
-  if(quick&&hasOtherData&&!confirm('D’autres informations ont été saisies. Elles seront aussi enregistrées. Continuer ?'))return;
   const mealNames=meals.map(m=>m.name);
   saveInProgress=true;
   clearTimeout(saveFeedbackTimer);
@@ -1073,11 +1070,21 @@ function startVoiceField(fieldId, btnId, search=false){
   }
 }
 
-let currentStep=1;
+let currentStep=1, summaryReturnStep=4;
 const TOTAL_STEPS=5;
+
+function openSummary(){
+  if(validateGlycemie())goStep(5);
+}
+
+function goBackFromSummary(){goStep(summaryReturnStep)}
 
 function goStep(n){
   if(currentStep===1&&n>1&&!validateGlycemie()) return;
+  if(n===5&&currentStep!==5){
+    summaryReturnStep=currentStep;
+    document.getElementById('status-msg').className='status';
+  }
   document.getElementById('step-'+currentStep).classList.remove('active');
   currentStep=n;
   document.getElementById('step-'+currentStep).classList.add('active');

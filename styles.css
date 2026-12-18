@@ -190,6 +190,7 @@ tr:hover td{background:var(--surface2)}
 .step-save-btn{background:var(--green-soft);border:1px solid rgba(62,207,142,.35);border-radius:var(--radius);color:var(--green);font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;padding:.75rem 1rem;cursor:pointer}
 .step-save-btn:hover{border-color:var(--green)}
 .step-save-btn:disabled{opacity:.4;cursor:not-allowed}
+.quick-save-hint{margin-top:-.55rem;margin-bottom:1rem}
 .step-activity-nav{flex-wrap:wrap}
 .step-back-btn{background:transparent;border:1px solid var(--border2);border-radius:var(--radius);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;padding:.75rem 1.1rem;cursor:pointer;transition:all .15s;flex-shrink:0}
 .step-back-btn:hover{background:var(--surface2);color:var(--text)}

@@ -158,11 +158,12 @@ async function runTests() {
       }
     });
 
-    await runCase('Enregistrement direct de la glycemie', async () => {
+    await runCase('Resume depuis la premiere etape', async () => {
       resetApp(app);
       const glycemie = doc.getElementById('glycemie');
       const quickButton = doc.getElementById('quick-submit-btn');
       const fullButton = doc.getElementById('submit-btn');
+      assertEqual(quickButton.textContent, '↗ Enregistrer *', 'Le bouton doit signaler la precision');
       const reportValidity = glycemie.reportValidity;
       let saveCalls = 0;
       let savedData;
@@ -174,43 +175,45 @@ async function runTests() {
       };
       glycemie.reportValidity = () => false;
       quickButton.click();
-      assertEqual(saveCalls, 0, 'Une glycemie vide ne doit pas etre enregistree');
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Une glycemie vide doit bloquer le resume');
       glycemie.value = '10';
       quickButton.click();
-      assertEqual(saveCalls, 0, 'Une glycemie hors limites ne doit pas etre enregistree');
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Une glycemie hors limites doit bloquer le resume');
       glycemie.reportValidity = reportValidity;
       glycemie.value = '125';
       doc.querySelector('.trend-btn[data-val="Stable"]').click();
+      doc.getElementById('notes').value = 'Note déjà saisie';
       quickButton.click();
-      assertEqual(saveCalls, 1, 'Le bouton doit enregistrer depuis la premiere etape');
-      assertEqual(quickButton.disabled, true, 'L’enregistrement direct doit etre bloque pendant l’envoi');
-      assertEqual(doc.getElementById('activity-submit-btn').disabled, true, 'L’enregistrement de l’activite doit aussi etre bloque pendant l’envoi');
-      assertEqual(fullButton.disabled, true, 'L’enregistrement complet doit aussi etre bloque pendant l’envoi');
+      assertEqual(saveCalls, 0, 'Le raccourci ne doit pas enregistrer avant confirmation');
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 5 / 5', 'Le raccourci doit ouvrir le resume');
+      if (!doc.getElementById('entry-summary').textContent.includes('Note déjà saisie')) {
+        throw new Error('Le resume doit inclure les autres donnees deja saisies.');
+      }
+      doc.querySelector('#step-5 .step-back-btn').click();
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Retour doit revenir a l’etape de depart');
+      quickButton.click();
+      fullButton.click();
+      assertEqual(saveCalls, 1, 'Seul le bouton final doit enregistrer');
+      assertEqual(quickButton.disabled, true, 'Le raccourci doit etre bloque pendant l’envoi');
+      assertEqual(doc.getElementById('activity-submit-btn').disabled, true, 'Le second raccourci doit etre bloque pendant l’envoi');
+      assertEqual(fullButton.disabled, true, 'Le bouton final doit etre bloque pendant l’envoi');
       await app.submitData();
       assertEqual(saveCalls, 1, 'Un second envoi simultane doit etre refuse');
       resolveSave();
       await new Promise(resolve => setTimeout(resolve, 0));
       assertEqual(savedData.glycemie, '125', 'La glycemie doit etre enregistree');
       assertEqual(savedData.tendance, 'Stable', 'La tendance doit etre conservee');
+      assertEqual(savedData.notes, 'Note déjà saisie', 'Les autres donnees verifiees doivent etre conservees');
       assertEqual(savedData.repas, '', 'Une mesure seule ne doit pas contenir de repas');
       assertEqual(savedData.total_insuline, 0, 'Une mesure seule ne doit pas contenir de dose rapide');
       assertEqual(doc.getElementById('status-msg').classList.contains('ok'), true, 'La reussite doit etre visible depuis la saisie');
       resetApp(app);
+      assertEqual(quickButton.textContent, '↗ Enregistrer *', 'La precision doit rester apres la reinitialisation');
 
       glycemie.value = '125';
-      doc.getElementById('notes').value = 'Note déjà saisie';
-      app.confirm = () => false;
-      await app.submitData(true);
-      assertEqual(saveCalls, 1, 'Annuler doit empecher l’enregistrement des autres donnees');
-      app.confirm = () => true;
-      app.saveEntry = async data => { saveCalls++; savedData = data; };
-      await app.submitData(true);
-      assertEqual(savedData.notes, 'Note déjà saisie', 'Les autres donnees confirmees doivent etre conservees');
-      resetApp(app);
-
-      glycemie.value = '125';
+      quickButton.click();
       app.saveEntry = async () => { throw new Error('test'); };
-      await app.submitData(true);
+      await app.submitData();
       assertEqual(doc.getElementById('status-msg').classList.contains('err'), true, 'Une erreur doit etre visible depuis la saisie');
       assertEqual(quickButton.disabled, false, 'Une erreur doit permettre de reessayer');
       assertEqual(glycemie.value, '125', 'Une erreur doit conserver la mesure');
@@ -492,9 +495,11 @@ async function runTests() {
         throw new Error('Le récapitulatif doit présenter les valeurs saisies.');
       }
       assertEqual(summary.querySelector('b'), null, 'Les notes doivent rester du texte et ne pas etre interpretees comme du HTML');
+      doc.querySelector('#step-5 .step-back-btn').click();
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 4 / 5', 'Retour doit revenir a l’insuline lente apres le parcours complet');
     });
 
-    await runCase('Enregistrement direct avec activite et notes', async () => {
+    await runCase('Resume depuis activite et notes', async () => {
       resetApp(app);
       doc.getElementById('glycemie').value = '123';
       doc.querySelector('#step-1 .step-next-btn').click();
@@ -502,33 +507,34 @@ async function runTests() {
       doc.getElementById('notes').value = 'Après le repas';
       assertEqual(doc.getElementById('activity-submit-btn').previousElementSibling.classList.contains('step-back-btn'), true, 'Enregistrer doit etre a cote de Retour');
       let savedData;
-      let confirmations = 0;
-      app.confirm = () => { confirmations++; return false; };
-      app.saveEntry = async data => { savedData = data; };
+      let saveCalls = 0;
+      app.saveEntry = async data => { saveCalls++; savedData = data; };
       doc.getElementById('activity-submit-btn').click();
-      await new Promise(resolve => setTimeout(resolve, 0));
-      assertEqual(confirmations, 0, 'Les informations visibles ne doivent pas necessiter de confirmation supplementaire');
-      assertEqual(savedData.glycemie, '123', 'La glycemie doit etre enregistree');
-      assertEqual(savedData.activite, 'Marche 30 min', 'L’activite doit etre enregistree');
-      assertEqual(savedData.notes, 'Après le repas', 'La note doit etre enregistree');
-      assertEqual(savedData.repas, '', 'Aucun repas ne doit etre ajoute');
-      assertEqual(savedData.total_insuline, 0, 'Aucune dose rapide ne doit etre ajoutee');
-      assertEqual(doc.getElementById('status-msg').classList.contains('ok'), true, 'La confirmation doit etre visible');
-      app.confirm = () => true;
-      resetApp(app);
-      doc.getElementById('glycemie').value = '123';
-      doc.querySelector('#step-1 .step-next-btn').click();
+      assertEqual(saveCalls, 0, 'Le raccourci ne doit pas enregistrer avant le resume');
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 5 / 5', 'Le raccourci doit ouvrir le resume');
+      if (!doc.getElementById('entry-summary').textContent.includes('Marche 30 min') ||
+          !doc.getElementById('entry-summary').textContent.includes('Après le repas')) {
+        throw new Error('Le resume doit inclure l’activite et la note.');
+      }
+      doc.querySelector('#step-5 .step-back-btn').click();
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 2 / 5', 'Retour doit revenir a l’activite');
       doc.querySelector('#step-2 .step-next-btn').click();
       const mealName = doc.querySelector('#meal-list input[type="text"]');
       mealName.value = 'banane';
       mealName.dispatchEvent(new app.Event('input', { bubbles: true }));
       doc.querySelector('#step-3 .step-back-btn').click();
-      savedData = null;
-      app.confirm = () => { confirmations++; return false; };
-      await app.submitData(true);
-      assertEqual(confirmations, 1, 'Un repas deja saisi doit necessiter une confirmation');
-      assertEqual(savedData, null, 'Refuser la confirmation doit annuler l’enregistrement');
-      app.confirm = () => true;
+      doc.getElementById('activity-submit-btn').click();
+      if (!doc.getElementById('entry-summary').textContent.includes('banane')) {
+        throw new Error('Le resume doit aussi montrer un repas saisi precedemment.');
+      }
+      await app.submitData();
+      assertEqual(saveCalls, 1, 'Le bouton final doit enregistrer les donnees verifiees');
+      assertEqual(savedData.glycemie, '123', 'La glycemie doit etre enregistree');
+      assertEqual(savedData.activite, 'Marche 30 min', 'L’activite doit etre enregistree');
+      assertEqual(savedData.notes, 'Après le repas', 'La note doit etre enregistree');
+      if (!savedData.repas.includes('banane')) throw new Error('Le repas verifie doit etre conserve.');
+      assertEqual(savedData.total_insuline, 0, 'Aucune dose rapide ne doit etre ajoutee');
+      assertEqual(doc.getElementById('status-msg').classList.contains('ok'), true, 'La confirmation doit etre visible');
       resetApp(app);
     });
 

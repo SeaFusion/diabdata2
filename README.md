@@ -1,10 +1,8 @@
 # diabdata2
 
-Une glycémie peut être enregistrée directement depuis la première étape. Si
-d'autres informations ont déjà été saisies, une confirmation indique qu'elles
-seront enregistrées elles aussi.
-L'étape suivante permet d'ajouter une activité ou une note et de les enregistrer
-avec la glycémie sans passer par les étapes repas et insuline.
+Les boutons « Enregistrer » des deux premières étapes ouvrent le récapitulatif.
+L'enregistrement définitif se fait après vérification à l'étape 5. Il inclut
+toutes les informations saisies, même celles des étapes intermédiaires.
 
 ## Composition rapide des repas
 
