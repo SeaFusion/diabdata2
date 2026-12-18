@@ -678,7 +678,8 @@ async function runTests() {
     });
 
     await runCase('Reinitialisation du formulaire', () => {
-      doc.querySelector('#step-5 .reset-btn').click();
+      assertEqual(doc.querySelector('#step-5 [onclick="resetForm()"]'), null, 'L’étape 5 ne doit pas afficher de bouton de reinitialisation');
+      doc.getElementById('reset-icon').click();
       assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Le formulaire ne revient pas a la premiere etape');
       assertEqual(doc.getElementById('bonus').value, '', 'Le bonus n’a pas ete efface');
       assertEqual(doc.querySelectorAll('#meal-list .meal-item').length, 1, 'La ligne de repas initiale n’a pas ete restauree');

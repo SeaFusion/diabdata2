@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Seafusion Diabète</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<title>Journal des glycémies</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&family=Nunito:wght@800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="foods.js"></script>
 <link rel="stylesheet" href="styles.css">
@@ -16,8 +16,8 @@
 </div>
 <div class="page">
   <header>
-    <div class="logo">🩺</div>
-    <h1>Seafusion Diabète <span>Journal de glycémie</span></h1>
+    <img class="logo" src="diabdata-logo.png" alt="Diab'data" width="78" height="52">
+    <h1>Journal des glycémies</h1>
     <button type="button" class="refresh-icon reset-icon visible" id="reset-icon" onclick="resetForm()" aria-label="Réinitialiser le formulaire" title="Réinitialiser le formulaire">↺</button>
     <button class="refresh-icon" id="refresh-icon" onclick="loadReport()" title="Actualiser">🔄</button>
   </header>
@@ -229,7 +229,6 @@
         <p class="hint">Vérifiez les informations avant d’enregistrer.</p>
         <dl id="entry-summary" class="entry-summary" aria-live="polite"></dl>
         <button class="submit-btn" id="submit-btn" onclick="submitData()">↗ Enregistrer</button>
-        <button class="reset-btn" onclick="resetForm()">Réinitialiser le formulaire</button>
       </div>
       <div class="step-nav">
         <button class="step-back-btn" onclick="goBackFromSummary()">← Retour</button>
