@@ -114,6 +114,26 @@ async function runTests() {
       }
     });
 
+    await runCase('Champs de saisie sur petit ecran', () => {
+      const frameStyle = appFrame.style.cssText;
+      try {
+        appFrame.style.display = 'block';
+        appFrame.style.width = '320px';
+        for (const id of ['date', 'time', 'bonus', 'insuline-lente']) {
+          assertEqual(doc.querySelector(`label[for="${id}"]`).control, doc.getElementById(id), 'Chaque libelle doit etre associe a son champ');
+        }
+        const row = doc.querySelector('.date-time-row');
+        for (const id of ['date', 'time']) {
+          const field = doc.getElementById(id).getBoundingClientRect();
+          const bounds = row.getBoundingClientRect();
+          assertEqual(field.left >= bounds.left - 1 && field.right <= bounds.right + 1, true, 'La date et l’heure doivent rester dans leur carte sur mobile');
+        }
+        assertEqual(app.getComputedStyle(doc.querySelector('.quick-save-hint')).color, 'rgb(155, 165, 189)', 'Le texte d’aide doit rester lisible');
+      } finally {
+        appFrame.style.cssText = frameStyle;
+      }
+    });
+
     await runCase('Navigation et selection de tendance', () => {
       resetApp(app);
       doc.getElementById('glycemie').value = '120';

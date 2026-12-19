@@ -56,8 +56,8 @@
       <div class="card">
         <div class="card-title"><span class="dot"></span> Date & heure</div>
         <div class="row date-time-row">
-          <div class="field"><label>Date</label><input type="date" id="date"></div>
-          <div class="field"><label>Heure</label><input type="time" id="time" oninput="updateSlowTime()"></div>
+          <div class="field"><label for="date">Date</label><input type="date" id="date"></div>
+          <div class="field"><label for="time">Heure</label><input type="time" id="time" oninput="updateSlowTime()"></div>
         </div>
       </div>
       <div class="card">
@@ -197,7 +197,7 @@
         <div class="sep"></div>
         <div class="row">
           <div class="field">
-            <label>Bonus / Malus insuline</label>
+            <label for="bonus">Bonus / Malus insuline</label>
             <input type="text" id="bonus" placeholder="ex : +6 ou -3" oninput="updateTotal()">
           </div>
           <div></div>
@@ -225,7 +225,7 @@
         <div class="slow-panel" id="slow-panel">
           <svg class="icon syringe" aria-hidden="true"><use href="#icon-syringe"></use></svg>
           <div class="field">
-            <label>Dose (unités)</label>
+            <label for="insuline-lente">Dose (unités)</label>
             <input type="number" id="insuline-lente" placeholder="ex : 20" min="0" step="1">
           </div>
           <div class="slow-time">Heure d'injection<strong id="slow-time-display">—</strong></div>
