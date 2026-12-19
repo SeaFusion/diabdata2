@@ -36,13 +36,11 @@ Chaque journée tient sur une même page lorsque sa longueur le permet ; une
 journée plus longue se poursuit sur les pages suivantes. Ses entrées sont
 également regroupées quand elles tiennent sur une page.
 La moyenne correspond aux mesures enregistrées dans le journal et non à une
-moyenne continue du capteur. Une dose enregistrée à zéro peut aussi signifier
-qu'elle n'a pas été précisée.
+moyenne continue du capteur. Dans le bilan, un total affiché à « 0 U » peut
+correspondre à une dose non précisée, notamment pour les anciennes entrées.
 
-« Envoi mail » prépare le même PDF. Sur un appareil compatible, choisissez
-ensuite votre application mail dans le menu de partage pour joindre le fichier.
-Sinon, le PDF est téléchargé et doit être joint manuellement au message.
-Vérifiez le destinataire et la pièce jointe avant l'envoi.
+Pour envoyer le bilan par mail, joignez le PDF exporté depuis votre application
+de messagerie. Vérifiez le destinataire et la pièce jointe avant l'envoi.
 
 Le PDF est créé dans le navigateur sans envoyer les données à un service
 d'export ; la bibliothèque PDF est chargée depuis un CDN et nécessite une

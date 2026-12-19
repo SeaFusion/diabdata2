@@ -199,8 +199,7 @@ tr:hover td{background:var(--surface2)}
 .meal-report{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:.75rem;margin-bottom:.35rem}
 .meal-report-hd{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.65rem}
 .meal-report-total{font-family:'DM Mono',monospace;color:var(--purple);font-size:12px}
-.meal-report-total.no-insulin{color:var(--muted)}
-.no-insulin-icon{width:14px;height:14px;vertical-align:middle}
+.meal-report-total.zero-insulin{color:var(--muted)}
 .meal-list{display:grid;gap:4px}
 .meal-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;background:rgba(255,255,255,.015);border:1px solid rgba(255,255,255,.035);border-radius:9px;padding:.5rem .55rem}
 .meal-name{font-size:12px;color:var(--text);line-height:1.35;overflow-wrap:anywhere}

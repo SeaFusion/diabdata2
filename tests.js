@@ -501,11 +501,9 @@ async function runTests() {
       assertEqual(report.querySelector('.meal-report-total use').getAttribute('href'), '#icon-syringe', 'Le total doit afficher l’icone d’injection');
       report.innerHTML = app.renderMealBlock('aliment: 0U', '', 0);
       doc.body.appendChild(report);
-      const noInsulin = report.querySelector('.meal-report-total');
-      assertEqual(noInsulin.textContent.trim(), 'Pas d’insuline', 'Une dose nulle doit afficher l’absence d’insuline');
-      assertEqual(app.getComputedStyle(noInsulin).color, 'rgb(122, 127, 154)', 'L’absence d’insuline doit etre grise');
-      assertEqual(app.getComputedStyle(noInsulin.firstElementChild).color, app.getComputedStyle(noInsulin).color, 'La croix doit aussi etre grise');
-      assertEqual(app.getComputedStyle(noInsulin.firstElementChild).width, '14px', 'La croix doit conserver une taille comparable a l’icone precedente');
+      const zeroInsulin = report.querySelector('.meal-report-total');
+      assertEqual(zeroInsulin.textContent.trim(), '0 U', 'Une dose nulle doit afficher 0 U');
+      assertEqual(app.getComputedStyle(zeroInsulin).color, 'rgb(122, 127, 154)', 'Une dose nulle doit rester grise');
       report.remove();
       name.value = 'sushi';
       name.dispatchEvent(new app.Event('input', { bubbles: true }));
@@ -797,7 +795,7 @@ async function runTests() {
       let entries = [
         { id: 'entry-yesterday', date: yesterdayKey, heure: '08:00', glycemie: 120, tendance: 'Stable', repas: '', bonus: '', total_insuline: 0 },
         { id: 'entry-today-1', date: todayKey, heure: '09:00', glycemie: 180, tendance: 'Hausse', repas: '', bonus: '', total_insuline: 0, notes: 'Note fictive' },
-        { id: 'entry-today-empty', date: todayKey, heure: '13:00', glycemie: 0, tendance: '', repas: '', bonus: '', total_insuline: 0 },
+        { id: 'entry-today-empty', date: todayKey, heure: '13:00', glycemie: 0, tendance: '', repas: 'collation: 0U', bonus: '', total_insuline: 0 },
         { id: 'entry-10-days', date: tenDaysAgoKey, heure: '08:00', glycemie: 90, tendance: 'Stable', repas: '', bonus: '', total_insuline: 0 },
         { id: 'entry-40-days', date: fortyDaysAgoKey, heure: '08:00', glycemie: 210, tendance: 'Stable', repas: '', bonus: '', total_insuline: 0 },
         { id: 'entry-100-days', date: hundredDaysAgoKey, heure: '08:00', glycemie: 60, tendance: 'Stable', repas: '', bonus: '', total_insuline: 0 }
@@ -811,6 +809,7 @@ async function runTests() {
       assertEqual(doc.getElementById('avg-gly').textContent, '130', 'La moyenne sur 30 jours est incorrecte');
       assertEqual(doc.getElementById('day-title').textContent, todayKey.split('-').reverse().join('/'), 'Le bilan doit afficher la date du jour le plus recent sans nom de jour');
       assertEqual(doc.getElementById('day-subtitle').textContent, '2 entrees', 'Le bilan doit inclure les entrees sans glycemie pour la suppression par jour');
+      assertEqual(doc.querySelector('#entries-list .meal-report-total').textContent.trim(), '0 U', 'Le bilan doit afficher 0 U pour une dose nulle');
       assertEqual(app.getComputedStyle(doc.querySelector('.report-entry-note')).color, 'rgb(155, 165, 189)', 'Les notes du bilan doivent rester lisibles');
 
       periodSelect.value = '7';

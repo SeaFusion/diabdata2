@@ -994,9 +994,9 @@ function renderMealBlock(repas, rawBonus, totalInsuline){
     </div>
   `:
     '';
-  const noInsulin=Number.isFinite(insulinValue)&&insulinValue===0;
-  const insulinLabel=noInsulin
-    ? '<svg class="no-insulin-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3L13 13M13 3L3 13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg> Pas d’insuline'
+  const zeroInsulin=Number.isFinite(insulinValue)&&insulinValue===0;
+  const insulinLabel=zeroInsulin
+    ? '0 U'
     : `${reportIcon('syringe')} ${Number.isFinite(insulinValue)?(Math.round(insulinValue*10)/10)+'U':'—'}&#8239;Apidra`;
 
   return `
@@ -1007,7 +1007,7 @@ function renderMealBlock(repas, rawBonus, totalInsuline){
       <div class="meal-list">${lines}${bonusRow}
         <div class="meal-row">
           <span class="meal-name">Total</span>
-          <span class="meal-report-total${noInsulin?' no-insulin':''}">${insulinLabel}</span>
+          <span class="meal-report-total${zeroInsulin?' zero-insulin':''}">${insulinLabel}</span>
         </div>
       </div>
     </div>
