@@ -1,6 +1,6 @@
 let selectedTrend='', meals=[], slowEnabled=false, chartGly=null, chartIns=null;
 let reportDays=[], currentReportDayIndex=0, reportSwipeStartX=null, reportSwipeStartY=null;
-let reportLoadId=0, reportExportData=null, reportMailFile=null;
+let reportLoadId=0, reportExportData=null;
 const CARBS_PER_UNIT=8;
 const QUICK_FOOD_DEFAULTS=['pain blanc','riz blanc cuit','pates cuites','pomme de terre','banane','yaourt nature'];
 let recentFoods=[], recentFoodsLoadId=0, lastMealId=0;
@@ -785,12 +785,7 @@ function getReportPeriodDays(){
 async function loadReport(preferredDate){
   const loadId=++reportLoadId;
   reportExportData=null;
-  reportMailFile=null;
   document.getElementById('report-export-btn').disabled=true;
-  document.getElementById('report-mail-btn').disabled=true;
-  document.getElementById('report-share-btn').hidden=true;
-  document.getElementById('report-share-btn').disabled=false;
-  document.getElementById('report-mail-link').hidden=true;
   document.getElementById('report-export-status').textContent='';
   document.getElementById('report-export-status').classList.remove('export-error');
   document.getElementById('report-loading').style.display='block';
@@ -852,6 +847,14 @@ function trendColor(t){
   if(t==='Baisse'||t==='Hausse')return'#f7b24f';
   if(t==='Stable')return'#3ecf8e';
   return'#7a7f9a';
+}
+
+function reportGlycemiaClass(value){
+  const glucose=Number(value);
+  if(!Number.isFinite(glucose)||glucose<=0)return'';
+  if(glucose<70)return'report-gly-low';
+  if(glucose<=180)return'report-gly-in-range';
+  return'report-gly-high';
 }
 
 function trendPill(t){
@@ -968,21 +971,8 @@ function renderMealBlock(repas, rawBonus, totalInsuline){
   const meals=parseMealText(repas);
   const bonusLabel=rawBonus?formatBonusMalus(rawBonus):'';
   const bonusVal=rawBonus?(parseFloat(String(rawBonus).replace(',','.'))||0):0;
-  if(!meals.length&&!bonusLabel) return '';
-  if(!meals.length&&bonusLabel){
-    return `
-      <div class="meal-report">
-        <div class="meal-list">
-          <div class="meal-row" style="border-color:${bonusVal>0?'rgba(62,207,142,.25)':'rgba(247,111,111,.25)'}">
-            <span class="meal-name" style="color:var(--muted)">${bonusVal>0?'Bonus':'Malus'}</span>
-            <span class="meal-unit" style="color:${bonusVal>0?'var(--green)':'var(--red)'}">${bonusLabel}</span>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-  const total=meals.reduce((a,m)=>a+(m.units||0),0);
-  const grandTotal=Math.round((total+bonusVal)*10)/10;
+  if(!meals.length&&!bonusLabel&&!(Number(totalInsuline)>0)) return '';
+  const insulinValue=Number(totalInsuline);
 
   const lines=meals.map(m=>`
     <div class="meal-row">
@@ -998,16 +988,20 @@ function renderMealBlock(repas, rawBonus, totalInsuline){
     </div>
   `:
     '';
+  const noInsulin=Number.isFinite(insulinValue)&&insulinValue===0;
+  const insulinLabel=noInsulin
+    ? '<svg class="no-insulin-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3L13 13M13 3L3 13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg> Pas d’insuline'
+    : `💉 ${Number.isFinite(insulinValue)?(Math.round(insulinValue*10)/10)+'U':'—'}&#8239;Apidra`;
 
   return `
     <div class="meal-report">
       <div class="meal-report-hd">
-        <span>Repas detaille</span>
+        <span>${meals.length||bonusLabel?'Repas detaille':'Insuline'}</span>
       </div>
       <div class="meal-list">${lines}${bonusRow}
         <div class="meal-row">
           <span class="meal-name">Total</span>
-          <span class="meal-report-total">${Math.round((totalInsuline||0)*10)/10} U</span>
+          <span class="meal-report-total${noInsulin?' no-insulin':''}">${insulinLabel}</span>
         </div>
       </div>
     </div>
@@ -1099,8 +1093,6 @@ function renderReportDay(){
     const mealSum=mealItems.reduce((a,m)=>a+(m.units||0),0);
     const computedIns=Math.round((mealSum+bonusVal)*10)/10;
     const displayIns=computedIns>0?computedIns:(r.insuline>0?r.insuline:0);
-    const hasIns=displayIns>0;
-    const insStr=hasIns?(displayIns+'U'):'—';
     const lentStr=r.insuline_lente>0?r.insuline_lente+'U':'';
     const arrows={'Forte Baisse':'↓↓','Baisse':'↓','Stable':'↑','Hausse':'↑','Forte Hausse':'↑↑'}[r.tendance]||'';
     div.innerHTML=`
@@ -1109,15 +1101,12 @@ function renderReportDay(){
         <button type="button" class="entry-delete-btn" aria-label="Supprimer cette entrée" title="Supprimer cette entrée"${r.id?'':' disabled'}>🗑︎</button>
       </div>
       <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:.35rem">
-        <span style="font-family:'DM Mono',monospace;font-size:28px;font-weight:600;color:var(--text)">${r.glycemie||'—'}</span>
+        <span class="report-glucose-value ${reportGlycemiaClass(r.glycemie)}" style="font-family:'DM Mono',monospace;font-size:28px;font-weight:600">${r.glycemie||'—'}</span>
         <span style="font-size:12px;color:var(--muted)">mg/dL</span>
         ${arrows?`<span${r.tendance==='Stable'?' class="trend-arrow-stable"':''} role="img" aria-label="${r.tendance}" title="${r.tendance}" style="font-size:24px;font-weight:600;color:${trendColor(r.tendance)}">${arrows}</span>`:''}
-        <span style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;font-size:13px;line-height:1.5;color:var(--purple);white-space:nowrap">
-          <span>💉 ${insStr}&#8239;Apidra</span>
-          ${lentStr?`<span>🌙 ${lentStr}&#8239;Toujeo</span>`:''}
-        </span>
+        ${lentStr?`<span style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;font-size:13px;line-height:1.5;color:var(--purple);white-space:nowrap">🌙 ${lentStr}&#8239;Toujeo</span>`:''}
       </div>
-      ${renderMealBlock(r.repas,r.bonus,r.insuline)}
+      ${renderMealBlock(r.repas,r.bonus,displayIns)}
       ${r.activite?`<div style="font-size:12px;color:var(--muted);margin-bottom:.25rem">🏃 ${r.activite}</div>`:''}
       ${r.notes?`<div style="font-size:12px;color:var(--hint);font-style:italic">📝 ${r.notes}</div>`:''}
     `;
@@ -1165,7 +1154,11 @@ function renderReport(rows,preferredDate,periodDays){
 
   const gv=data.map(r=>r.glycemie).filter(v=>v>0);
   const avg=gv.length?Math.round(gv.reduce((a,b)=>a+b,0)/gv.length):'—';
-  document.getElementById('avg-gly').textContent=avg;
+  const averageElement=document.getElementById('avg-gly');
+  averageElement.textContent=avg;
+  averageElement.classList.remove('report-gly-low','report-gly-in-range','report-gly-high');
+  const averageClass=reportGlycemiaClass(avg);
+  if(averageClass)averageElement.classList.add(averageClass);
 
   const grouped={};
   data.forEach(r=>{
@@ -1185,7 +1178,6 @@ function renderReport(rows,preferredDate,periodDays){
 
   reportExportData={days:periodDays,firstDayKey,lastDayKey,average:avg,measurementCount:gv.length,reportDays};
   document.getElementById('report-export-btn').disabled=false;
-  document.getElementById('report-mail-btn').disabled=false;
   document.getElementById('report-loading').style.display='none';
   document.getElementById('report-content').style.display='block';
   return true;
@@ -1356,8 +1348,6 @@ async function createReportPdf(data){
 
 function setReportExportBusy(busy){
   document.getElementById('report-export-btn').disabled=busy;
-  document.getElementById('report-mail-btn').disabled=busy;
-  document.getElementById('report-share-btn').disabled=busy;
 }
 
 function reportExportError(error){
@@ -1382,61 +1372,6 @@ async function exportReportPdf(){
     if(reportExportData===data)reportExportError(error);
   }finally{
     if(reportExportData===data&&data)setReportExportBusy(false);
-  }
-}
-
-async function prepareReportMail(){
-  const data=reportExportData;
-  const status=document.getElementById('report-export-status');
-  reportMailFile=null;
-  document.getElementById('report-share-btn').hidden=true;
-  document.getElementById('report-mail-link').hidden=true;
-  status.classList.remove('export-error');
-  status.textContent='Préparation du PDF…';
-  setReportExportBusy(true);
-  try{
-    const {pdf,filename}=await createReportPdf(data);
-    const blob=await pdf.getBlob();
-    assertReportExportCurrent(data);
-    const file=typeof File==='function'?new File([blob],filename,{type:'application/pdf'}):null;
-    if(file&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]})){
-      reportMailFile={file,data};
-      document.getElementById('report-share-btn').hidden=false;
-      status.textContent='PDF prêt. Vérifiez son contenu, puis choisissez votre application mail dans le menu de partage.';
-    }else{
-      await pdf.download(filename);
-      if(reportExportData!==data)return;
-      document.getElementById('report-mail-link').hidden=false;
-      status.textContent='Partage direct indisponible : vérifiez le PDF téléchargé, puis joignez-le manuellement à votre mail.';
-    }
-  }catch(error){
-    if(reportExportData===data)reportExportError(error);
-  }finally{
-    if(reportExportData===data&&data)setReportExportBusy(false);
-  }
-}
-
-async function shareReportMail(){
-  const prepared=reportMailFile;
-  const status=document.getElementById('report-export-status');
-  try{
-    if(!prepared)throw new Error('Préparez à nouveau le PDF.');
-    assertReportExportCurrent(prepared.data);
-    setReportExportBusy(true);
-    status.classList.remove('export-error');
-    await navigator.share({files:[prepared.file],title:'Bilan des glycémies'});
-    if(reportMailFile===prepared)status.textContent='Vérifiez la pièce jointe et le destinataire dans votre application mail avant l’envoi.';
-  }catch(error){
-    if(reportMailFile!==prepared)return;
-    if(error.name==='AbortError'){
-      status.textContent='Partage annulé. Vous pouvez réessayer.';
-    }else{
-      console.error('Partage du PDF impossible :',error);
-      status.classList.add('export-error');
-      status.textContent='Impossible de partager le PDF : '+(error.message||String(error))+'. Réessayez ou utilisez « Exporter PDF » pour le joindre manuellement.';
-    }
-  }finally{
-    if(prepared&&reportMailFile===prepared)setReportExportBusy(false);
   }
 }
 

@@ -4,8 +4,9 @@
 body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:2rem 1rem}
 .page{max-width:640px;margin:0 auto}
 header{display:grid;grid-template-columns:78px minmax(0,1fr) 78px;align-items:center;gap:14px;margin-bottom:1.5rem;position:relative}
+header::after{content:'';position:absolute;left:0;right:0;bottom:-.75rem;height:1px;background:var(--border)}
 .logo{width:78px;height:52px;object-fit:contain;flex-shrink:0}
-header h1{min-width:0;text-align:center;font-family:'Nunito','DM Sans',sans-serif;font-size:clamp(15px,4.4vw,20px);font-weight:800;letter-spacing:-.02em;line-height:1.2;color:var(--ocean-blue)}
+header h1{min-width:0;text-align:center;font-family:'DM Sans',sans-serif;font-size:clamp(14px,4vw,18px);font-weight:600;letter-spacing:-.01em;line-height:1.3;color:var(--text)}
 .tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:4px;margin-bottom:1.5rem}
 .tab{flex:1;padding:.6rem;border:none;background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;border-radius:10px;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:6px}
 .tab:hover{color:var(--text)}
@@ -148,6 +149,9 @@ a.hint-link:hover{text-decoration:underline}
 .report-average .sc-title{justify-content:center;margin-bottom:0;white-space:nowrap}
 .report-average-value{margin-top:.35rem;line-height:1.15;white-space:nowrap}
 #avg-gly{font-family:'DM Mono',monospace;font-size:48px;font-weight:600;color:var(--accent)}
+.report-glucose-value.report-gly-low,#avg-gly.report-gly-low{color:#d65a5a}
+.report-glucose-value.report-gly-in-range,#avg-gly.report-gly-in-range{color:#399866}
+.report-glucose-value.report-gly-high,#avg-gly.report-gly-high{color:#d9822b}
 .report-period-select{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:.45rem .6rem}
 .report-period-actions{grid-column:3;justify-self:end;display:flex;flex-direction:column;align-items:stretch;gap:6px}
 .report-export-btn{background:rgba(107,159,181,.1);border:1px solid rgba(107,159,181,.35);border-radius:var(--radius);color:var(--ocean-blue);font-family:'DM Sans',sans-serif;font-size:12px;padding:.45rem .6rem;cursor:pointer;white-space:nowrap}
@@ -191,11 +195,13 @@ tr:hover td{background:var(--surface2)}
 .chart-legend{display:flex;gap:16px;justify-content:center;font-size:11px;color:var(--muted);margin-top:.5rem}
 .meal-report{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:.55rem .65rem;margin-bottom:.35rem}
 .meal-report-hd{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.45rem}
-.meal-report-total{font-family:'DM Mono',monospace;color:var(--accent);font-size:12px}
+.meal-report-total{font-family:'DM Mono',monospace;color:var(--purple);font-size:12px}
+.meal-report-total.no-insulin{color:var(--muted)}
+.no-insulin-icon{width:14px;height:14px;vertical-align:middle}
 .meal-list{display:grid;gap:6px}
 .meal-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:9px;padding:.4rem .5rem}
 .meal-name{font-size:12px;color:var(--text);line-height:1.35}
-.meal-unit{font-family:'DM Mono',monospace;font-size:12px;color:var(--amber);white-space:nowrap}
+.meal-unit{font-family:'DM Mono',monospace;font-size:12px;color:var(--purple);white-space:nowrap}
 .carb-hint{font-size:10px;min-height:13px;line-height:1.4;white-space:normal;color:var(--hint)}
 /* Wizard */
 .wizard-progress{display:flex;align-items:center;gap:12px;margin-bottom:1.25rem}
@@ -223,3 +229,4 @@ tr:hover td{background:var(--surface2)}
 .entry-summary-row dt{font-size:12px;color:var(--muted)}
 .entry-summary-row dd{margin:0;text-align:right;font-size:13px;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:480px){header{grid-template-columns:64px minmax(0,1fr) 64px;gap:10px}.logo{width:64px;height:auto}.row{grid-template-columns:1fr}.date-time-row{grid-template-columns:1fr 1fr}.trend-btn .lbl{display:none}.stat-grid{grid-template-columns:1fr 1fr}.step-activity-nav button{font-size:13px;padding:.75rem .6rem}.report-average-card{padding:1rem}.report-average-heading{grid-template-columns:minmax(0,1fr) auto}.report-average{grid-column:1}.report-average .sc-title{white-space:normal;text-align:center}#avg-gly{font-size:clamp(32px,11vw,48px)}.report-period-actions{grid-column:2;max-width:min(34vw,150px)}.report-period-actions .report-export-btn{white-space:normal}}
+@media(max-width:360px){header{grid-template-columns:54px minmax(0,1fr) 54px;gap:8px}.logo{width:54px}}

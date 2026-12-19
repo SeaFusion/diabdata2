@@ -102,6 +102,8 @@ async function runTests() {
     const doc = app.document;
 
     await runCase('Initialisation du formulaire', () => {
+      assertEqual(doc.querySelector('header h1').textContent, 'Suivi des glycémies', 'Le titre de l’application est incorrect');
+      assertEqual(doc.title, 'Suivi des glycémies', 'Le titre de l’onglet doit correspondre a celui de l’application');
       assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Etape initiale incorrecte');
       assertEqual(doc.querySelectorAll('#meal-list .meal-item').length, 1, 'Une ligne de repas doit etre presente');
       assertEqual(doc.querySelectorAll('#step-1 #date, #step-1 #time, #step-1 #glycemie').length, 3, 'La date, l’heure et la glycemie doivent etre dans la premiere etape');
@@ -461,6 +463,15 @@ async function runTests() {
       const report = doc.createElement('div');
       report.innerHTML = app.renderMealBlock('<b>aliment</b> [portion : <i>8 pieces</i>]: 2U', '', 2);
       assertEqual(report.querySelector('b, i'), null, 'Les noms et portions personnalises doivent rester du texte dans le bilan');
+      assertEqual(report.querySelector('.meal-report-total').textContent, '💉 2U Apidra', 'Le total doit preciser l’insuline Apidra');
+      report.innerHTML = app.renderMealBlock('aliment: 0U', '', 0);
+      doc.body.appendChild(report);
+      const noInsulin = report.querySelector('.meal-report-total');
+      assertEqual(noInsulin.textContent.trim(), 'Pas d’insuline', 'Une dose nulle doit afficher l’absence d’insuline');
+      assertEqual(app.getComputedStyle(noInsulin).color, 'rgb(122, 127, 154)', 'L’absence d’insuline doit etre grise');
+      assertEqual(app.getComputedStyle(noInsulin.firstElementChild).color, app.getComputedStyle(noInsulin).color, 'La croix doit aussi etre grise');
+      assertEqual(app.getComputedStyle(noInsulin.firstElementChild).width, '14px', 'La croix doit conserver une taille comparable a l’icone precedente');
+      report.remove();
       name.value = 'sushi';
       name.dispatchEvent(new app.Event('input', { bubbles: true }));
       assertEqual(insulin.value, '', 'Changer le nom doit retirer la dose de l’aliment personnalise');
@@ -705,6 +716,36 @@ async function runTests() {
       assertEqual(app.humanDateLabel('2026-01-05'), 'Lundi 05/01/2026', 'Le jour et le mois doivent avoir deux chiffres');
     });
 
+    await runCase('Couleurs des glycemies selon les seuils du bilan', async () => {
+      const today = dateKeyDaysAgo(app, 0);
+      app.fetchEntries = async () => [
+        { date: today, heure: '08:00', glycemie: 69 },
+        { date: today, heure: '09:00', glycemie: 70 },
+        { date: today, heure: '10:00', glycemie: 180 },
+        { date: today, heure: '11:00', glycemie: 181 }
+      ];
+      await app.loadReport();
+      const colorByClass = {
+        'report-gly-low': 'rgb(214, 90, 90)',
+        'report-gly-in-range': 'rgb(57, 152, 102)',
+        'report-gly-high': 'rgb(217, 130, 43)'
+      };
+      for (const [value, className] of [[69, 'report-gly-low'], [70, 'report-gly-in-range'], [180, 'report-gly-in-range'], [181, 'report-gly-high']]) {
+        const element = Array.from(doc.querySelectorAll('.report-glucose-value')).find(item => item.textContent === String(value));
+        assertEqual(element.classList.contains(className), true, `La glycemie ${value} doit utiliser la bonne couleur`);
+        assertEqual(app.getComputedStyle(element).color, colorByClass[className], `La couleur de la glycemie ${value} est incorrecte`);
+      }
+      const average = doc.getElementById('avg-gly');
+      assertEqual(average.textContent, '125', 'La moyenne de contrôle est incorrecte');
+      assertEqual(average.classList.contains('report-gly-in-range'), true, 'La moyenne doit aussi etre coloree selon sa valeur');
+
+      for (const [value, className] of [[60, 'report-gly-low'], [200, 'report-gly-high']]) {
+        app.fetchEntries = async () => [{ date: today, heure: '12:00', glycemie: value }];
+        await app.loadReport();
+        assertEqual(average.classList.contains(className), true, `La moyenne ${value} doit utiliser la bonne couleur`);
+      }
+    });
+
     await runCase('Chargement du bilan et navigation par jour', async () => {
       app.fetchEntries = async () => [];
       await app.loadReport();
@@ -829,6 +870,14 @@ async function runTests() {
         period.value = '7';
         await app.loadReport();
         assertEqual(button.disabled, false, 'L’export doit etre disponible pour un bilan charge');
+        const glucoseValue = Array.from(doc.querySelectorAll('.report-glucose-value')).find(element => element.textContent === '125');
+        assertEqual(glucoseValue.parentElement.textContent.includes('Apidra'), false, 'Apidra ne doit plus etre affiche a cote de la glycemie');
+        const insulinTotal = doc.querySelector('.meal-report-total');
+        assertEqual(insulinTotal.textContent, '💉 6U Apidra', 'La ligne Total doit reprendre la dose Apidra affichee auparavant a cote de la glycemie');
+        assertEqual(app.getComputedStyle(insulinTotal).color, 'rgb(167, 139, 250)', 'La dose Apidra doit rester violette');
+        const mealUnits = glucoseValue.parentElement.parentElement.querySelectorAll('.meal-unit');
+        assertEqual(app.getComputedStyle(mealUnits[0]).color, app.getComputedStyle(insulinTotal).color, 'Les unites des aliments doivent etre violettes');
+        assertEqual(app.getComputedStyle(mealUnits[1]).color, 'rgb(62, 207, 142)', 'Le bonus doit conserver sa couleur verte');
         await app.exportReportPdf();
         let content = JSON.stringify(documentDefinition.content);
         for (const value of ['125 mg/dL', 'pâtes (160g): 5U', '+1', '6 U', 'marche', 'Note accentuée', 'Mesure absente', 'valeur nulle ou non précisée']) {
@@ -950,79 +999,6 @@ async function runTests() {
       }
     });
 
-    await runCase('Preparation et partage du PDF par mail', async () => {
-      const period = doc.getElementById('report-period');
-      period.value = '7';
-      app.fetchEntries = async () => [{ date: dateKeyDaysAgo(app, 0), heure: '12:00', glycemie: 120, notes: 'Note fictive' }];
-      await app.loadReport();
-      const pdfLibrary = app.pdfMake;
-      const navigatorProperties = ['share', 'canShare'].map(key => [key, Object.getOwnPropertyDescriptor(app.navigator, key)]);
-      let downloaded = '', shared;
-      app.pdfMake = { createPdf: definition => ({
-        ...mockReportPdf(definition, async name => { downloaded = name; }),
-        getBlob: async () => new app.Blob(['PDF fictif'], { type: 'application/pdf' })
-      }) };
-      Object.defineProperty(app.navigator, 'canShare', { configurable: true, value: ({ files }) => files[0].type === 'application/pdf' });
-      Object.defineProperty(app.navigator, 'share', { configurable: true, value: async data => { shared = data; } });
-      try {
-        await app.prepareReportMail();
-        assertEqual(doc.getElementById('report-share-btn').hidden, false, 'Le partage du fichier doit etre propose');
-        assertEqual(downloaded, '', 'Le partage direct ne doit pas telecharger le PDF');
-        await app.shareReportMail();
-        assertEqual(shared.files.length, 1, 'Un seul PDF doit etre joint');
-        assertEqual(shared.files[0].type, 'application/pdf', 'La piece jointe doit etre un PDF');
-        if (!shared.files[0].name.includes(dateKeyDaysAgo(app, 0))) throw new Error('Le nom du PDF doit indiquer la periode.');
-        assertEqual(await shared.files[0].text(), 'PDF fictif', 'La piece jointe doit contenir le PDF genere');
-        Object.defineProperty(app.navigator, 'share', { configurable: true, value: async () => { throw new Error('Partage refusé'); } });
-        await app.shareReportMail();
-        if (!doc.getElementById('report-export-status').textContent.includes('Partage refusé')) throw new Error('Une erreur de partage doit etre signalee.');
-        assertEqual(doc.getElementById('report-share-btn').disabled, false, 'Une erreur doit permettre de reessayer');
-        Object.defineProperty(app.navigator, 'share', { configurable: true, value: async () => { throw new app.DOMException('Annulé', 'AbortError'); } });
-        await app.shareReportMail();
-        if (!doc.getElementById('report-export-status').textContent.includes('annulé')) throw new Error('L’annulation du partage doit etre signalee.');
-        await app.loadReport();
-        assertEqual(doc.getElementById('report-share-btn').hidden, true, 'Un nouveau bilan doit effacer le fichier prepare');
-        Object.defineProperty(app.navigator, 'canShare', { configurable: true, value: () => false });
-        await app.prepareReportMail();
-        if (!downloaded.endsWith('.pdf')) throw new Error('Le PDF doit etre telecharge si le partage est indisponible.');
-        assertEqual(doc.getElementById('report-mail-link').hidden, false, 'Un lien mail doit etre propose');
-        if (!doc.getElementById('report-export-status').textContent.includes('manuellement')) throw new Error('La piece jointe manuelle doit etre expliquee.');
-      } finally {
-        app.pdfMake = pdfLibrary;
-        navigatorProperties.forEach(([key, descriptor]) => {
-          if (descriptor) Object.defineProperty(app.navigator, key, descriptor);
-          else delete app.navigator[key];
-        });
-      }
-    });
-
-    await runCase('Preparation mail et changement de bilan', async () => {
-      const period = doc.getElementById('report-period');
-      period.value = '7';
-      app.fetchEntries = async () => [{ date: dateKeyDaysAgo(app, 0), heure: '12:00', glycemie: 120 }];
-      await app.loadReport();
-      const pdfLibrary = app.pdfMake;
-      let finishBlob, notifyBlob;
-      const blobRequested = new Promise(resolve => { notifyBlob = resolve; });
-      app.pdfMake = { createPdf: definition => ({
-        ...mockReportPdf(definition, async () => { throw new Error('Un ancien PDF ne doit pas etre telecharge.'); }),
-        getBlob: () => { notifyBlob(); return new Promise(resolve => { finishBlob = resolve; }); }
-      }) };
-      try {
-        const preparation = app.prepareReportMail();
-        await blobRequested;
-        period.value = '15';
-        await app.loadReport();
-        finishBlob(new app.Blob(['ancien PDF']));
-        await preparation;
-        assertEqual(doc.getElementById('report-share-btn').hidden, true, 'Un ancien PDF ne doit pas etre partage');
-        assertEqual(doc.getElementById('report-mail-link').hidden, true, 'Un ancien PDF ne doit pas etre propose par mail');
-        assertEqual(doc.getElementById('report-mail-btn').disabled, false, 'Le nouveau bilan doit rester disponible');
-      } finally {
-        app.pdfMake = pdfLibrary;
-      }
-    });
-
     await runCase('Export PDF sans perte de caracteres', async () => {
       const period = doc.getElementById('report-period');
       period.value = '7';
@@ -1036,11 +1012,6 @@ async function runTests() {
         assertEqual(downloaded, false, 'Le PDF ne doit pas masquer les caracteres non pris en charge');
         if (!doc.getElementById('report-export-status').textContent.includes('caractères non pris en charge')) {
           throw new Error('Les caracteres non pris en charge doivent etre signales.');
-        }
-        await app.prepareReportMail();
-        assertEqual(doc.getElementById('report-share-btn').hidden, true, 'Un PDF incomplet ne doit pas etre partage');
-        if (!doc.getElementById('report-export-status').textContent.includes('caractères non pris en charge')) {
-          throw new Error('Les caracteres non pris en charge doivent aussi bloquer l’envoi mail.');
         }
       } finally {
         app.pdfMake = pdfLibrary;
