@@ -166,13 +166,13 @@ a.report-export-btn{text-decoration:none;text-align:center}
 #report-export-status.export-error{color:var(--red)}
 .report-entries-title{justify-content:center}
 .day-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:.9rem;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:.55rem .7rem}
-.day-nav-btn{width:34px;height:34px;border-radius:var(--radius);border:1px solid var(--border2);background:transparent;color:var(--text);font-size:18px;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.day-nav-btn{width:44px;height:44px;border-radius:var(--radius);border:1px solid var(--border2);background:transparent;color:var(--text);font-size:18px;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .day-nav-btn:hover{border-color:var(--accent-border);color:var(--accent)}
 .day-nav-btn:disabled{opacity:.35;cursor:not-allowed}
 .day-nav-label{text-align:center;line-height:1.25;flex:1;min-width:0}
 .day-subtitle-row{display:flex;align-items:center;justify-content:center;min-width:0}
-.day-nav-label strong{display:block;font-size:15px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.day-subtitle-row>span{font-size:11px;color:var(--muted)}
+.day-nav-label strong{display:block;font-size:15px;font-weight:600;color:var(--text)}
+.day-subtitle-row>span{font-size:11px;color:#9ba5bd}
 .delete-day-btn,.entry-delete-btn{background:transparent;border:1px solid transparent;border-radius:var(--radius);color:#d99a45;opacity:.75;font-family:'DM Sans',sans-serif;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
 .delete-day-btn,.entry-delete-btn{position:relative;font-size:14px;font-weight:400;padding:0 .25rem;line-height:1;flex-shrink:0}
 .delete-day-btn::after,.entry-delete-btn::after{content:'';position:absolute;top:50%;left:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
@@ -181,7 +181,7 @@ a.report-export-btn{text-decoration:none;text-align:center}
 .delete-day-btn:focus-visible,.entry-delete-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .delete-day-btn:disabled,.entry-delete-btn:disabled{opacity:.4;cursor:not-allowed}
 .report-entry-header{display:flex;align-items:center;margin-bottom:.4rem}
-.swipe-hint{text-align:center;font-size:11px;color:var(--hint);margin-bottom:.7rem;user-select:none}
+.swipe-hint{text-align:center;font-size:11px;color:#9ba5bd;margin-bottom:.7rem;user-select:none}
 #entries-list.swipe-anim{animation:swipeIn .2s ease}
 @keyframes swipeIn{from{opacity:.45;transform:translateX(8px)}to{opacity:1;transform:translateX(0)}}
 .table-wrap{overflow-x:auto}

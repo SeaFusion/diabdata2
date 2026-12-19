@@ -282,7 +282,7 @@
       <div class="card">
         <div class="sc-title report-entries-title"><span class="dot"></span> Dernières entrées</div>
         <div class="day-nav">
-          <button class="day-nav-btn" id="day-prev" onclick="changeReportDay(-1)" title="Jour précédent">‹</button>
+          <button class="day-nav-btn" id="day-prev" onclick="changeReportDay(-1)" aria-label="Jour précédent" title="Jour précédent">‹</button>
           <div class="day-nav-label">
             <strong id="day-title">—</strong>
             <div class="day-subtitle-row">
@@ -290,7 +290,7 @@
               <button type="button" class="delete-day-btn" id="delete-day-btn" aria-label="Supprimer la journée" title="Supprimer la journée" disabled><svg class="icon delete-day-trash" aria-hidden="true"><use href="#icon-trash"></use></svg></button>
             </div>
           </div>
-          <button class="day-nav-btn" id="day-next" onclick="changeReportDay(1)" title="Jour suivant">›</button>
+          <button class="day-nav-btn" id="day-next" onclick="changeReportDay(1)" aria-label="Jour suivant" title="Jour suivant">›</button>
         </div>
         <div class="swipe-hint">Glissez vers la gauche ou la droite pour changer de jour</div>
         <div id="entries-list"></div>

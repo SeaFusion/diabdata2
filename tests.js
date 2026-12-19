@@ -855,6 +855,33 @@ async function runTests() {
       assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(yesterdayKey), 'Le bilan doit revenir au jour precedent apres suppression de toute la journee');
     });
 
+    await runCase('Navigation du bilan sur petit ecran', async () => {
+      const frameStyle = appFrame.style.cssText;
+      const panel = doc.getElementById('tab-rapport');
+      const panelStyle = panel.style.cssText;
+      try {
+        appFrame.style.display = 'block';
+        appFrame.style.width = '320px';
+        panel.style.display = 'block';
+        app.fetchEntries = async () => [{ id: 'mobile', date: dateKeyDaysAgo(app, 0), heure: '12:00', glycemie: 120 }];
+        await app.loadReport();
+        const title = doc.getElementById('day-title');
+        title.textContent = 'Mercredi 30/12/2026';
+        assertEqual(title.scrollWidth <= title.clientWidth, true, 'La date complete ne doit pas etre coupee sur mobile');
+        assertEqual(app.getComputedStyle(title).textOverflow, 'clip', 'La date ne doit pas etre tronquee');
+        for (const id of ['day-prev', 'day-next']) {
+          const button = doc.getElementById(id);
+          const rect = button.getBoundingClientRect();
+          assertEqual(rect.width >= 44 && rect.height >= 44, true, 'Les boutons de navigation doivent avoir une zone tactile de 44 pixels');
+          assertEqual(button.getAttribute('aria-label'), button.title, 'Les boutons doivent annoncer leur direction');
+        }
+        assertEqual(app.getComputedStyle(doc.querySelector('.swipe-hint')).color, 'rgb(155, 165, 189)', 'L’indication de glissement doit rester lisible');
+      } finally {
+        appFrame.style.cssText = frameStyle;
+        panel.style.cssText = panelStyle;
+      }
+    });
+
     await runCase('Export PDF de toute la periode selectionnee', async () => {
       const today = dateKeyDaysAgo(app, 0);
       const sixDaysAgo = dateKeyDaysAgo(app, 6);
