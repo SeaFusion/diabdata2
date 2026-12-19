@@ -363,7 +363,7 @@ function createMealRow(m){
       } else {
         carbsPer100=null;
         carbHint.textContent='glucides inconnus';
-        carbHint.style.color='var(--hint)';
+        carbHint.style.color='';
       }
     } else {carbsPer100=null;carbHint.textContent='';}
   }
@@ -382,10 +382,11 @@ function createMealRow(m){
 
   const grmLabel=document.createElement('label');
   grmLabel.textContent='Grammes';
-  grmLabel.style.cssText='font-size:12px;color:var(--muted);font-weight:500;margin-top:6px';
+  grmLabel.style.marginTop='6px';
   const grmInput=document.createElement('input');
   grmInput.type='number'; grmInput.placeholder='0'; grmInput.min='0'; grmInput.step='1';
   grmInput.id='meal-grm-'+m.id; grmInput.value=m.grammes||'';
+  grmLabel.htmlFor=grmInput.id;
   grmInput.oninput=()=>{updateMeal(m.id,'grammes',grmInput.value);recalcInsulin();};
 
   const insInput=document.createElement('input');
@@ -400,7 +401,8 @@ function createMealRow(m){
 
   const insLabel=document.createElement('label');
   insLabel.textContent='Insuline (U)';
-  insLabel.style.cssText='font-size:12px;color:var(--muted);font-weight:500;margin-top:6px';
+  insLabel.style.marginTop='6px';
+  insLabel.htmlFor=insInput.id;
 
   const nameWrapper=document.createElement('div');
   nameWrapper.style.cssText='display:flex;flex-direction:column;gap:2px;min-width:0';
@@ -1112,7 +1114,7 @@ function renderReportDay(){
       </div>
       ${renderMealBlock(r.repas,r.bonus,displayIns)}
       ${r.activite?`<div style="font-size:12px;color:var(--muted);margin-bottom:.25rem">${reportIcon('activity')} ${r.activite}</div>`:''}
-      ${r.notes?`<div style="font-size:12px;color:var(--hint);font-style:italic">${reportIcon('note')} ${r.notes}</div>`:''}
+      ${r.notes?`<div class="report-entry-note">${reportIcon('note')} ${r.notes}</div>`:''}
     `;
     const deleteEntryBtn=div.querySelector('.entry-delete-btn');
     const entryDeleteLabel=`Supprimer l’entrée du ${humanDateLabel(r.dateKey)} à ${r.heure||'heure inconnue'}`;

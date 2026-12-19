@@ -91,16 +91,16 @@
     <div class="step-panel" id="step-2">
       <div class="card">
         <div class="card-title"><span class="dot"></span> Activité physique</div>
-        <div style="display:flex;gap:8px;align-items:flex-start">
+        <div class="voice-field" style="display:flex;gap:8px;align-items:flex-start">
           <div class="field" style="flex:1"><input type="text" id="activite" placeholder="ex : 30 min de vélo, marche 1h…"></div>
-          <button class="mic-btn" id="mic-activite" onclick="startVoiceField('activite','mic-activite')" aria-label="Dicter l’activité" title="Dicter" style="margin-top:0;height:38px;width:38px"><svg class="icon" aria-hidden="true"><use href="#icon-mic"></use></svg></button>
+          <button class="mic-btn" id="mic-activite" onclick="startVoiceField('activite','mic-activite')" aria-label="Dicter l’activité" title="Dicter"><svg class="icon" aria-hidden="true"><use href="#icon-mic"></use></svg></button>
         </div>
       </div>
       <div class="card">
         <div class="card-title"><span class="dot"></span> Notes libres</div>
         <div style="display:flex;gap:8px;align-items:flex-start">
           <div class="field" style="flex:1"><textarea id="notes" placeholder="Observations, contexte, ressenti…"></textarea></div>
-          <button class="mic-btn" id="mic-notes" onclick="startVoiceField('notes','mic-notes')" aria-label="Dicter les notes" title="Dicter" style="height:38px;width:38px"><svg class="icon" aria-hidden="true"><use href="#icon-mic"></use></svg></button>
+          <button class="mic-btn" id="mic-notes" onclick="startVoiceField('notes','mic-notes')" aria-label="Dicter les notes" title="Dicter"><svg class="icon" aria-hidden="true"><use href="#icon-mic"></use></svg></button>
         </div>
       </div>
       <div class="step-nav step-activity-nav">

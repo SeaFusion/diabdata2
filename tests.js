@@ -129,6 +129,12 @@ async function runTests() {
           assertEqual(field.left >= bounds.left - 1 && field.right <= bounds.right + 1, true, 'La date et l’heure doivent rester dans leur carte sur mobile');
         }
         assertEqual(app.getComputedStyle(doc.querySelector('.quick-save-hint')).color, 'rgb(155, 165, 189)', 'Le texte d’aide doit rester lisible');
+        assertEqual(app.getComputedStyle(doc.querySelector('.meal-header span')).color, 'rgb(155, 165, 189)', 'Le libelle des aliments doit rester lisible');
+        for (const id of ['reset-icon', 'mic-activite', 'mic-notes', 'mic-quick-food']) {
+          const style = app.getComputedStyle(doc.getElementById(id));
+          assertEqual(style.width, '44px', 'La zone tactile doit mesurer 44 pixels de large');
+          assertEqual(style.height, '44px', 'La zone tactile doit mesurer 44 pixels de haut');
+        }
       } finally {
         appFrame.style.cssText = frameStyle;
       }
@@ -790,7 +796,7 @@ async function runTests() {
       const hundredDaysAgoKey = dateKeyDaysAgo(app, 100);
       let entries = [
         { id: 'entry-yesterday', date: yesterdayKey, heure: '08:00', glycemie: 120, tendance: 'Stable', repas: '', bonus: '', total_insuline: 0 },
-        { id: 'entry-today-1', date: todayKey, heure: '09:00', glycemie: 180, tendance: 'Hausse', repas: '', bonus: '', total_insuline: 0 },
+        { id: 'entry-today-1', date: todayKey, heure: '09:00', glycemie: 180, tendance: 'Hausse', repas: '', bonus: '', total_insuline: 0, notes: 'Note fictive' },
         { id: 'entry-today-empty', date: todayKey, heure: '13:00', glycemie: 0, tendance: '', repas: '', bonus: '', total_insuline: 0 },
         { id: 'entry-10-days', date: tenDaysAgoKey, heure: '08:00', glycemie: 90, tendance: 'Stable', repas: '', bonus: '', total_insuline: 0 },
         { id: 'entry-40-days', date: fortyDaysAgoKey, heure: '08:00', glycemie: 210, tendance: 'Stable', repas: '', bonus: '', total_insuline: 0 },
@@ -805,6 +811,7 @@ async function runTests() {
       assertEqual(doc.getElementById('avg-gly').textContent, '130', 'La moyenne sur 30 jours est incorrecte');
       assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(todayKey), 'Le bilan ne selectionne pas le jour le plus recent');
       assertEqual(doc.getElementById('day-subtitle').textContent, '2 entrees', 'Le bilan doit inclure les entrees sans glycemie pour la suppression par jour');
+      assertEqual(app.getComputedStyle(doc.querySelector('.report-entry-note')).color, 'rgb(155, 165, 189)', 'Les notes du bilan doivent rester lisibles');
 
       periodSelect.value = '7';
       await app.loadReport();
