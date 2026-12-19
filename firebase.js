@@ -38,7 +38,7 @@ window.persistCustomFood = (id, data) => setDoc(doc(customFoodsCollection(), id)
 window.removeCustomFood = id => deleteDoc(doc(customFoodsCollection(), id));
 
 document.getElementById('login-btn').onclick = () =>
-  signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert('Connexion impossible : ' + e.message));
+  signInWithPopup(auth, new GoogleAuthProvider()).catch(e => showNotice('Connexion impossible : ' + e.message, 'Connexion impossible'));
 onAuthStateChanged(auth, user => {
   document.getElementById('login-screen').style.display = user ? 'none' : 'flex';
   if (user) {

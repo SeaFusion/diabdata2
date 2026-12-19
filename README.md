@@ -3,28 +3,47 @@
 Les boutons « Enregistrer » des deux premières étapes ouvrent le récapitulatif.
 L'enregistrement définitif se fait après vérification à l'étape 5. Il inclut
 toutes les informations saisies, même celles des étapes intermédiaires.
+À l'étape 5, « Nouvelle saisie » réinitialise le formulaire après confirmation.
+Les confirmations et messages s'affichent dans une fenêtre intégrée à
+l'application ; les actions de suppression ou d'abandon demandent confirmation.
 
 ## Composition rapide des repas
 
-Dans « Repas & insuline rapide », choisissez un modèle ou un aliment personnalisé
-pour afficher son détail et ajuster le bonus / malus. Un choix remplace le repas
-en cours après confirmation. « Manuel » donne accès à la saisie et à la gestion
-des modèles et aliments personnalisés ; « Retour au choix » conserve la saisie.
+Dans « Repas & insuline rapide », choisissez un repas type ou un repas préparé avec
+dose à estimer pour afficher son détail et ajuster le bonus / malus. Un choix
+remplace le repas en cours après confirmation. « Modifier ce repas » ouvre
+directement « Manuel » avec la saisie en cours, sans modifier le repas enregistré.
+« Manuel » donne accès à la saisie
+et à la gestion des repas types et repas préparés ; « Retour au choix » conserve la saisie.
 
 En mode manuel, recherchez ou choisissez un aliment, puis
 indiquez sa quantité. Les suggestions récentes proviennent du journal existant ;
 elles ne réutilisent pas les quantités ni les doses précédentes. Un repas
-récurrent peut être enregistré avec « Enregistrer ce repas comme modèle ».
-Le micro à côté de la recherche permet aussi de dicter un aliment avec un
+récurrent peut être enregistré avec « Enregistrer comme nouveau repas type ». Les
+modèles déjà enregistrés restent disponibles comme repas types.
+La recherche trouve également les repas types par leur nom : les sélectionner
+charge leur version enregistrée, après confirmation si la saisie contient déjà
+un repas ou un bonus / malus.
+Dans « Composer rapidement », ouvrez « Gérer les repas types », dépliez un repas
+puis choisissez « Modifier » pour ajuster le nom, les aliments et le bonus / malus
+dans son formulaire. Un seul repas est déplié à la fois ; une confirmation est
+demandée avant d'abandonner des modifications. La saisie en cours n'est pas modifiée.
+« Utiliser » charge la version enregistrée du repas type dans la saisie en cours,
+après confirmation si nécessaire. Vérifier les quantités et les doses : modifier
+les grammes peut recalculer une dose estimée.
+Le micro à côté de la recherche permet aussi de dicter un aliment ou un repas type avec un
 navigateur compatible.
 Une ligne avec une quantité ou une dose mais sans nom est conservée dans le
 journal sous « Aliment non renseigné ».
 
-Les aliments personnalisés sont enregistrés pour le compte connecté avec une
-portion habituelle et une dose fixe saisies par l'utilisateur. Lors de leur
-ajout au repas, vérifier la portion et la dose : celle-ci ne varie pas avec le
-poids et reste modifiable. Ils peuvent être modifiés ou supprimés dans
-« Aliment personnalisé ».
+Pour un repas déjà préparé, par exemple à la cantine, « Repas préparé avec dose
+à estimer » permet d'enregistrer une portion et une dose estimées par
+l'utilisateur pour le compte connecté. La dose est réutilisée telle quelle :
+elle ne varie pas avec le poids. Vérifier la portion et la dose à chaque
+utilisation ; la portion et la dose restent modifiables dans « Manuel » pour le
+repas en cours, sans modifier le repas enregistré ni recalculer la dose. Les repas enregistrés
+peuvent aussi y être modifiés ou supprimés dans « Gérer les repas avec dose à
+estimer ». Les anciens aliments personnalisés restent disponibles sous ce nouveau nom.
 
 Les règles Firestore doivent limiter l'accès à
 `users/{uid}/alimentsPersonnalises` à l'utilisateur authentifié correspondant.
