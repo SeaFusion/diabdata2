@@ -17,6 +17,8 @@ elles ne réutilisent pas les quantités ni les doses précédentes. Un repas
 récurrent peut être enregistré avec « Enregistrer ce repas comme modèle ».
 Le micro à côté de la recherche permet aussi de dicter un aliment avec un
 navigateur compatible.
+Une ligne avec une quantité ou une dose mais sans nom est conservée dans le
+journal sous « Aliment non renseigné ».
 
 Les aliments personnalisés sont enregistrés pour le compte connecté avec une
 portion habituelle et une dose fixe saisies par l'utilisateur. Lors de leur
@@ -39,9 +41,9 @@ La moyenne correspond aux mesures enregistrées dans le journal et non à une
 moyenne continue du capteur. Dans le bilan, un total affiché à « 0 U » peut
 correspondre à une dose non précisée, notamment pour les anciennes entrées.
 Le bilan et le PDF affichent le total d'insuline enregistré, sans le recalculer
-à partir des aliments. Il peut donc différer du détail du repas, notamment si
-une dose a été saisie sans nom d'aliment ; vérifiez toute incohérence avant de
-partager le bilan.
+à partir des aliments. Il peut donc différer du détail du repas, notamment pour
+les anciennes entrées où une dose a été saisie sans nom d'aliment ; vérifiez
+toute incohérence avant de partager le bilan.
 
 Pour envoyer le bilan par mail, joignez le PDF exporté depuis votre application
 de messagerie. Vérifiez le destinataire et la pièce jointe avant l'envoi.

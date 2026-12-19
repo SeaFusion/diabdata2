@@ -674,7 +674,7 @@ function collectData(){
     heure: document.getElementById('time').value,
     glycemie: document.getElementById('glycemie').value,
     tendance: selectedTrend,
-    repas: meals.filter(m=>m.name).map(m=>`${m.name}${m.portion?' [portion : '+m.portion+']':''}${m.grammes?' ('+m.grammes+'g)':''}: ${m.insulin||0}U`).join(' | '),
+    repas: meals.filter(m=>m.name.trim()||m.grammes||m.insulin!=='').map(m=>`${m.name.trim()?m.name:'Aliment non renseigné'}${m.portion?' [portion : '+m.portion+']':''}${m.grammes?' ('+m.grammes+'g)':''}: ${m.insulin||0}U`).join(' | '),
     bonus: bonusRaw,
     total_insuline: Math.round((s+b)*10)/10,
     insuline_lente: lente,

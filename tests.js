@@ -638,6 +638,62 @@ async function runTests() {
       assertEqual(app.collectData().total_insuline, 2, 'Le total enregistre ne correspond pas au total affiche');
     });
 
+    await runCase('Conservation des lignes sans nom', async () => {
+      resetApp(app);
+      doc.getElementById('glycemie').value = '120';
+      const setField = (row, selector, value) => {
+        const input = row.querySelector(selector);
+        input.value = value;
+        input.dispatchEvent(new app.Event('input', { bubbles: true }));
+      };
+      let row = doc.querySelector('#meal-list .meal-item');
+      setField(row, 'input[type="text"]', '   ');
+      setField(row, 'input[type="number"]', '80');
+      setField(row, 'input[type="number"]:last-of-type', '4.5');
+      app.addMeal();
+      row = doc.querySelector('#meal-list .meal-item:last-child');
+      setField(row, 'input[type="text"]', 'Pain fictif');
+      setField(row, 'input[type="number"]:last-of-type', '2');
+      app.addMeal();
+      row = doc.querySelector('#meal-list .meal-item:last-child');
+      setField(row, 'input[type="number"]', '20');
+      app.addMeal();
+      doc.getElementById('bonus').value = '+1';
+      const expectedMeal = 'Aliment non renseigné (80g): 4.5U | Pain fictif: 2U | Aliment non renseigné (20g): 0U';
+      const savedEntry = app.saveEntry;
+      const fetchEntries = app.fetchEntries;
+      const pdfLibrary = app.pdfMake;
+      const period = doc.getElementById('report-period');
+      const previousPeriod = period.value;
+      let savedData, definition;
+      try {
+        app.saveEntry = async data => { savedData = data; };
+        await app.submitData();
+        assertEqual(savedData.repas, expectedMeal, 'Les lignes renseignees sans nom doivent etre conservees, mais pas la ligne vide');
+        assertEqual(savedData.total_insuline, 7.5, 'Le total doit conserver les doses et le bonus');
+        app.fetchEntries = async () => [savedData];
+        period.value = '7';
+        await app.loadReport();
+        const mealNames = Array.from(doc.querySelectorAll('#entries-list .meal-report .meal-list .meal-row .meal-name')).map(element => element.textContent.trim());
+        assertEqual(mealNames.slice(0, 3).join(' | '), 'Aliment non renseigné (80g) | Pain fictif | Aliment non renseigné (20g)', 'Le bilan doit afficher les lignes conservees');
+        assertEqual(doc.querySelector('#entries-list .meal-report-total').textContent.trim(), '7.5U Apidra', 'Le bilan doit conserver le total enregistre');
+        app.pdfMake = { createPdf: pdf => {
+          definition = pdf;
+          return mockReportPdf(pdf, async () => {});
+        } };
+        await app.exportReportPdf();
+        if (!JSON.stringify(definition.content).includes('Aliment non renseigné (80g): 4.5U')) {
+          throw new Error('Le PDF doit contenir la dose sans nom.');
+        }
+      } finally {
+        app.saveEntry = savedEntry;
+        app.fetchEntries = fetchEntries;
+        app.pdfMake = pdfLibrary;
+        period.value = previousPeriod;
+        resetApp(app);
+      }
+    });
+
     await runCase('Activite et notes dans la meme etape', () => {
       resetApp(app);
       doc.getElementById('glycemie').value = '123';
