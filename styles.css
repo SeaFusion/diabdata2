@@ -17,7 +17,7 @@ header h1{min-width:0;text-align:center;font-family:'DM Sans',sans-serif;font-si
 .tab-panel.active{display:block}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem 1.5rem;margin-bottom:1rem;transition:border-color .2s}
 .card:focus-within{border-color:var(--border2)}
-.card-title{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:1rem;display:flex;align-items:center;gap:7px}
+.card-title{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:.85rem;display:flex;align-items:center;gap:7px}
 .card-title .dot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.5}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:.85rem}
 .date-time-row{grid-template-columns:1fr 1fr}
@@ -51,7 +51,7 @@ input[type="date"]::-webkit-calendar-picker-indicator,input[type="time"]::-webki
 .mic-btn:hover{border-color:var(--accent-border);color:var(--accent)}
 .mic-btn.recording{background:var(--red-soft);border-color:rgba(247,111,111,.5);color:var(--red);animation:pulse 1s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
-.meal-item{display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:8px;align-items:start;margin-bottom:6px;padding:10px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius)}
+.meal-item{display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:8px;align-items:start;margin-bottom:6px;padding:10px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius)}
 .meal-header{display:grid;grid-template-columns:1fr 32px;gap:8px;margin-bottom:4px}
 .add-meal-btn{width:100%;background:transparent;border:1px dashed var(--border2);border-radius:var(--radius);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:14px;padding:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s;margin-top:2px}
 .add-meal-btn:hover{background:var(--surface2);color:var(--text);border-style:solid}
@@ -144,7 +144,7 @@ a.hint-link:hover{text-decoration:underline}
 .stat-card.purple .s-val{color:var(--purple)}
 .chart-wrap{position:relative;height:220px;margin-bottom:.5rem}
 .loading{text-align:center;padding:3rem;color:var(--muted);font-size:14px}
-.sc-title{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:.75rem;display:flex;align-items:center;gap:7px}
+.sc-title{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:.85rem;display:flex;align-items:center;gap:7px}
 .report-average-card{text-align:center;padding:1.25rem 1.5rem}
 .report-average-heading{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
 .report-average{grid-column:2;min-width:0}
@@ -195,14 +195,14 @@ tr:hover td{background:var(--surface2)}
 .pill-b,.pill-h{background:rgba(247,178,79,.15);color:var(--amber)}
 .pill-s{background:rgba(62,207,142,.15);color:var(--green)}
 .chart-legend{display:flex;gap:16px;justify-content:center;font-size:11px;color:var(--muted);margin-top:.5rem}
-.meal-report{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:.55rem .65rem;margin-bottom:.35rem}
-.meal-report-hd{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.45rem}
+.meal-report{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:.75rem;margin-bottom:.35rem}
+.meal-report-hd{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.65rem}
 .meal-report-total{font-family:'DM Mono',monospace;color:var(--purple);font-size:12px}
 .meal-report-total.no-insulin{color:var(--muted)}
 .no-insulin-icon{width:14px;height:14px;vertical-align:middle}
-.meal-list{display:grid;gap:6px}
-.meal-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:9px;padding:.4rem .5rem}
-.meal-name{font-size:12px;color:var(--text);line-height:1.35}
+.meal-list{display:grid;gap:4px}
+.meal-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;background:rgba(255,255,255,.015);border:1px solid rgba(255,255,255,.035);border-radius:9px;padding:.5rem .55rem}
+.meal-name{font-size:12px;color:var(--text);line-height:1.35;overflow-wrap:anywhere}
 .meal-unit{font-family:'DM Mono',monospace;font-size:12px;color:var(--purple);white-space:nowrap}
 .carb-hint{font-size:10px;min-height:13px;line-height:1.4;white-space:normal;color:var(--hint)}
 /* Wizard */
