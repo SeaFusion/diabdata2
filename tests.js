@@ -118,15 +118,24 @@ async function runTests() {
       const frameStyle = appFrame.style.cssText;
       try {
         appFrame.style.display = 'block';
-        appFrame.style.width = '320px';
+        appFrame.style.height = '667px';
         for (const id of ['date', 'time', 'bonus', 'insuline-lente']) {
           assertEqual(doc.querySelector(`label[for="${id}"]`).control, doc.getElementById(id), 'Chaque libelle doit etre associe a son champ');
         }
-        const row = doc.querySelector('.date-time-row');
-        for (const id of ['date', 'time']) {
-          const field = doc.getElementById(id).getBoundingClientRect();
+        for (const width of [320, 360, 375]) {
+          appFrame.style.width = `${width}px`;
+          const row = doc.querySelector('.date-time-row');
+          const date = doc.getElementById('date').getBoundingClientRect();
+          const time = doc.getElementById('time').getBoundingClientRect();
           const bounds = row.getBoundingClientRect();
-          assertEqual(field.left >= bounds.left - 1 && field.right <= bounds.right + 1, true, 'La date et l’heure doivent rester dans leur carte sur mobile');
+          assertEqual(date.top, time.top, 'La date et l’heure doivent rester sur la meme ligne sur mobile');
+          assertEqual(date.left >= bounds.left - 1 && date.right <= time.left && time.right <= bounds.right + 1, true, 'La date et l’heure doivent rester dans leur carte sans se chevaucher');
+          assertEqual(time.width >= 130, true, 'Le champ heure doit laisser de la place au format 12 heures');
+          for (const button of doc.querySelectorAll('#step-1 .step-nav button')) {
+            const rect = button.getBoundingClientRect();
+            assertEqual(rect.bottom <= app.innerHeight, true, 'Les boutons de la premiere etape doivent etre visibles sur un ecran de 667 pixels de haut');
+            assertEqual(rect.height >= 44, true, 'Les boutons doivent conserver une zone tactile suffisante');
+          }
         }
         assertEqual(app.getComputedStyle(doc.querySelector('.quick-save-hint')).color, 'rgb(155, 165, 189)', 'Le texte d’aide doit rester lisible');
         assertEqual(app.getComputedStyle(doc.querySelector('.meal-header span')).color, 'rgb(155, 165, 189)', 'Le libelle des aliments doit rester lisible');
