@@ -875,10 +875,43 @@ async function runTests() {
           assertEqual(rect.width >= 44 && rect.height >= 44, true, 'Les boutons de navigation doivent avoir une zone tactile de 44 pixels');
           assertEqual(button.getAttribute('aria-label'), button.title, 'Les boutons doivent annoncer leur direction');
         }
+        for (const id of ['report-period', 'report-export-btn']) {
+          assertEqual(doc.getElementById(id).getBoundingClientRect().height >= 44, true, 'Les actions du bilan doivent etre faciles a toucher');
+        }
         assertEqual(app.getComputedStyle(doc.querySelector('.swipe-hint')).color, 'rgb(155, 165, 189)', 'L’indication de glissement doit rester lisible');
       } finally {
         appFrame.style.cssText = frameStyle;
         panel.style.cssText = panelStyle;
+      }
+    });
+
+    await runCase('Boutons du repas sur petit ecran', () => {
+      const frameStyle = appFrame.style.cssText;
+      const panel = doc.getElementById('tab-saisie');
+      const panelStyle = panel.style.cssText;
+      const step = doc.getElementById('step-3');
+      const stepStyle = step.style.cssText;
+      const manager = doc.querySelector('.modele-manager');
+      const managerOpen = manager.open;
+      try {
+        appFrame.style.display = 'block';
+        appFrame.style.width = '320px';
+        panel.style.display = 'block';
+        step.style.display = 'block';
+        app.setMealMode('manual');
+        manager.open = true;
+        const container = doc.querySelector('.modele-manager-actions').getBoundingClientRect();
+        for (const button of doc.querySelectorAll('.modele-manager-actions button')) {
+          const rect = button.getBoundingClientRect();
+          assertEqual(rect.height >= 44, true, 'Les boutons de gestion doivent etre faciles a toucher');
+          assertEqual(rect.left >= container.left - 1 && rect.right <= container.right + 1, true, 'Les boutons ne doivent pas depasser leur conteneur');
+        }
+      } finally {
+        app.setMealMode('menu');
+        manager.open = managerOpen;
+        step.style.cssText = stepStyle;
+        panel.style.cssText = panelStyle;
+        appFrame.style.cssText = frameStyle;
       }
     });
 

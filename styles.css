@@ -53,18 +53,18 @@ input[type="date"]::-webkit-calendar-picker-indicator,input[type="time"]::-webki
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
 .meal-item{display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:8px;align-items:start;margin-bottom:6px;padding:10px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius)}
 .meal-header{display:grid;grid-template-columns:1fr 32px;gap:8px;margin-bottom:4px}
-.add-meal-btn{width:100%;background:transparent;border:1px dashed var(--border2);border-radius:var(--radius);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:14px;padding:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s;margin-top:2px}
+.add-meal-btn{width:100%;background:transparent;border:1px dashed var(--border2);border-radius:var(--radius);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;padding:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s;margin-top:2px}
 .add-meal-btn:hover{background:var(--surface2);color:var(--text);border-style:solid}
 .modele-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:.75rem}
 .modele-bar select{flex:1 1 100%;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;padding:.6rem;min-width:0}
-.modele-btn{flex:1 1 auto;white-space:nowrap;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:.6rem .9rem;cursor:pointer}
+.modele-btn{flex:1 1 auto;white-space:nowrap;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;padding:.6rem .9rem;cursor:pointer}
 .modele-btn:hover{border-color:var(--accent-border)}
 .modele-manager{flex:1 1 auto;min-width:0}
 .modele-manager summary{display:flex;align-items:center;justify-content:center;list-style:none}
 .modele-manager summary::-webkit-details-marker{display:none}
 .modele-manager summary::after{content:'▾';margin-left:8px}
 .modele-manager[open] summary::after{content:'▴'}
-.modele-manager-actions{display:flex;gap:8px;margin-top:8px}
+.modele-manager-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .modele-manager-actions .modele-btn{flex:1}
 .meal-mode-intro{font-size:13px;color:var(--muted);margin-bottom:.75rem}
 .meal-mode-options{display:flex;flex-direction:column;gap:8px}
@@ -156,7 +156,7 @@ a.hint-link:hover{text-decoration:underline}
 .report-glucose-value.report-gly-high,#avg-gly.report-gly-high{color:#d9822b}
 .report-period-select{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:.45rem .6rem}
 .report-period-actions{grid-column:3;justify-self:end;display:flex;flex-direction:column;align-items:stretch;gap:6px}
-.report-export-btn{background:rgba(107,159,181,.1);border:1px solid rgba(107,159,181,.35);border-radius:var(--radius);color:var(--ocean-blue);font-family:'DM Sans',sans-serif;font-size:12px;padding:.45rem .6rem;cursor:pointer;white-space:nowrap}
+.report-export-btn{background:rgba(107,159,181,.1);border:1px solid rgba(107,159,181,.35);border-radius:var(--radius);color:var(--ocean-blue);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;padding:.45rem .6rem;cursor:pointer;white-space:nowrap}
 .report-export-btn:hover{border-color:var(--ocean-blue)}
 .report-export-btn:disabled{opacity:.45;cursor:not-allowed}
 .report-export-btn[hidden]{display:none}
@@ -225,6 +225,8 @@ tr:hover td{background:var(--surface2)}
 .step-back-btn:hover{background:var(--surface2);color:var(--text)}
 .step-next-btn{background:rgba(107,159,181,.1);border:1px solid rgba(107,159,181,.35);border-radius:var(--radius);color:var(--ocean-blue);font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;padding:.75rem 1.5rem;cursor:pointer;margin-left:auto}
 .step-next-btn:hover{border-color:var(--ocean-blue)}
+.step-save-btn,.step-back-btn,.step-next-btn,.submit-btn,.modele-btn,.add-meal-btn,.report-export-btn,.report-period-select{min-height:44px}
+.step-save-btn:focus-visible,.step-back-btn:focus-visible,.step-next-btn:focus-visible,.submit-btn:focus-visible,.modele-btn:focus-visible,.add-meal-btn:focus-visible,.report-export-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .entry-summary{display:grid;gap:0;margin:0 0 1rem}
 .entry-summary-row{display:grid;grid-template-columns:minmax(105px,32%) 1fr;gap:10px;padding:.55rem 0;border-bottom:1px solid var(--border)}
 .entry-summary-row:last-child{border-bottom:none}
