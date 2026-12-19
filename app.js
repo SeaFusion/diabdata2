@@ -1079,7 +1079,7 @@ function renderReportDay(){
   }
 
   const day=reportDays[currentReportDayIndex];
-  dayTitle.textContent=humanDateLabel(day.date);
+  dayTitle.textContent=day.date.split('-').reverse().join('/');
   daySubtitle.textContent=`${day.entries.length} ${day.entries.length>1?'entrees':'entree'}`;
   prevBtn.disabled=currentReportDayIndex===0;
   nextBtn.disabled=currentReportDayIndex===reportDays.length-1;

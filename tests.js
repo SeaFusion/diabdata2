@@ -809,7 +809,7 @@ async function runTests() {
       assertEqual(periodSelect.getAttribute('aria-label'), 'Période du bilan', 'Le choix de période doit avoir un libelle accessible');
       await app.loadReport();
       assertEqual(doc.getElementById('avg-gly').textContent, '130', 'La moyenne sur 30 jours est incorrecte');
-      assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(todayKey), 'Le bilan ne selectionne pas le jour le plus recent');
+      assertEqual(doc.getElementById('day-title').textContent, todayKey.split('-').reverse().join('/'), 'Le bilan doit afficher la date du jour le plus recent sans nom de jour');
       assertEqual(doc.getElementById('day-subtitle').textContent, '2 entrees', 'Le bilan doit inclure les entrees sans glycemie pour la suppression par jour');
       assertEqual(app.getComputedStyle(doc.querySelector('.report-entry-note')).color, 'rgb(155, 165, 189)', 'Les notes du bilan doivent rester lisibles');
 
@@ -845,7 +845,7 @@ async function runTests() {
         assertEqual(hitArea.height, '44px', 'La zone tactile de la corbeille doit mesurer 44 pixels de haut');
       }
       doc.getElementById('day-prev').click();
-      assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(yesterdayKey), 'La navigation vers le jour precedent ne fonctionne pas');
+      assertEqual(doc.getElementById('day-title').textContent, yesterdayKey.split('-').reverse().join('/'), 'La navigation vers le jour precedent ne fonctionne pas');
       const reportStableArrow = doc.querySelector('#entries-list .trend-arrow-stable');
       assertEqual(reportStableArrow.getAttribute('aria-label'), 'Stable', 'La tendance stable du bilan doit rester accessible');
       assertEqual(getTransform(app, reportStableArrow), 'matrix(0, 1, -1, 0, 0, 0)', 'La fleche stable du bilan doit pointer vers la droite');
@@ -871,7 +871,7 @@ async function runTests() {
       doc.querySelector('#entries-list .entry-delete-btn').click();
       await new Promise(resolve => setTimeout(resolve, 0));
       assertEqual(deletedEntryId, 'entry-today-1', 'La suppression individuelle vise la mauvaise entree');
-      assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(todayKey), 'Le bilan doit rester sur le jour consulte apres une suppression');
+      assertEqual(doc.getElementById('day-title').textContent, todayKey.split('-').reverse().join('/'), 'Le bilan doit rester sur le jour consulte apres une suppression');
       assertEqual(doc.querySelector('#delete-day-btn use').getAttribute('href'), '#icon-trash', 'Le bouton de suppression de la journée doit contenir une corbeille');
       assertEqual(doc.querySelectorAll('#delete-day-btn .delete-day-arrow').length, 0, 'La flèche ne doit plus apparaitre');
       assertEqual(doc.getElementById('delete-day-btn').getAttribute('aria-label'), `Supprimer l’entrée du ${app.humanDateLabel(todayKey)}`, 'Le bouton discret doit conserver son libelle accessible');
@@ -879,7 +879,7 @@ async function runTests() {
       doc.getElementById('delete-day-btn').click();
       await new Promise(resolve => setTimeout(resolve, 0));
       assertEqual(deletedDayIds.join(','), 'entry-today-empty', 'La suppression journaliere doit inclure toutes les entrees du jour');
-      assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(yesterdayKey), 'Le bilan doit revenir au jour precedent apres suppression de toute la journee');
+      assertEqual(doc.getElementById('day-title').textContent, yesterdayKey.split('-').reverse().join('/'), 'Le bilan doit revenir au jour precedent apres suppression de toute la journee');
     });
 
     await runCase('Navigation du bilan sur petit ecran', async () => {
@@ -893,9 +893,9 @@ async function runTests() {
         app.fetchEntries = async () => [{ id: 'mobile', date: dateKeyDaysAgo(app, 0), heure: '12:00', glycemie: 120 }];
         await app.loadReport();
         const title = doc.getElementById('day-title');
-        title.textContent = 'Mercredi 30/12/2026';
+        assertEqual(title.textContent, dateKeyDaysAgo(app, 0).split('-').reverse().join('/'), 'La date doit etre affichee sans nom de jour');
         assertEqual(title.scrollWidth <= title.clientWidth, true, 'La date complete ne doit pas etre coupee sur mobile');
-        assertEqual(app.getComputedStyle(title).textOverflow, 'clip', 'La date ne doit pas etre tronquee');
+        assertEqual(title.getBoundingClientRect().height <= parseFloat(app.getComputedStyle(title).lineHeight) + 1, true, 'La date doit tenir sur une ligne');
         for (const id of ['day-prev', 'day-next']) {
           const button = doc.getElementById(id);
           const rect = button.getBoundingClientRect();
