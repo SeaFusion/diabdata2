@@ -977,8 +977,10 @@ function renderMealBlock(repas, rawBonus, totalInsuline){
   const meals=parseMealText(repas);
   const bonusLabel=rawBonus?formatBonusMalus(rawBonus):'';
   const bonusVal=rawBonus?(parseFloat(String(rawBonus).replace(',','.'))||0):0;
-  if(!meals.length&&!bonusLabel&&!(Number(totalInsuline)>0)) return '';
-  const insulinValue=Number(totalInsuline);
+  const insulinSource=String(totalInsuline??'').trim();
+  const insulinValue=insulinSource?Number(insulinSource.replace(',','.')):null;
+  const invalidInsulin=insulinSource&&!Number.isFinite(insulinValue);
+  if(!meals.length&&!bonusLabel&&(!insulinSource||insulinValue===0)) return '';
 
   const lines=meals.map(m=>`
     <div class="meal-row">
@@ -994,10 +996,12 @@ function renderMealBlock(repas, rawBonus, totalInsuline){
     </div>
   `:
     '';
-  const zeroInsulin=Number.isFinite(insulinValue)&&insulinValue===0;
-  const insulinLabel=zeroInsulin
-    ? '0 U'
-    : `${reportIcon('syringe')} ${Number.isFinite(insulinValue)?(Math.round(insulinValue*10)/10)+'U':'—'}&#8239;Apidra`;
+  const zeroInsulin=insulinValue===0;
+  const escapedInsulin=insulinSource.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  const insulinLabel=!insulinSource?'Non renseignée'
+    : invalidInsulin?`Valeur invalide : ${escapedInsulin}`
+    : zeroInsulin?'0 U'
+    : `${reportIcon('syringe')} ${escapedInsulin}U&#8239;Apidra`;
 
   return `
     <div class="meal-report">
@@ -1094,11 +1098,6 @@ function renderReportDay(){
   day.entries.forEach((r,i)=>{
     const div=document.createElement('div');
     div.style.cssText='border-bottom:1px solid var(--border);padding:.85rem 0;'+(i===day.entries.length-1?'border-bottom:none;':'');
-    const bonusVal=parseFloat(String(r.bonus||'').replace(',','.'))||0;
-    const mealItems=parseMealText(r.repas);
-    const mealSum=mealItems.reduce((a,m)=>a+(m.units||0),0);
-    const computedIns=Math.round((mealSum+bonusVal)*10)/10;
-    const displayIns=computedIns>0?computedIns:(r.insuline>0?r.insuline:0);
     const lentStr=r.insuline_lente>0?r.insuline_lente+'U':'';
     const arrows={'Forte Baisse':'↓↓','Baisse':'↓','Stable':'↑','Hausse':'↑','Forte Hausse':'↑↑'}[r.tendance]||'';
     div.innerHTML=`
@@ -1112,7 +1111,7 @@ function renderReportDay(){
         ${arrows?`<span${r.tendance==='Stable'?' class="trend-arrow-stable"':''} role="img" aria-label="${r.tendance}" title="${r.tendance}" style="font-size:24px;font-weight:600;color:${trendColor(r.tendance)}">${arrows}</span>`:''}
         ${lentStr?`<span style="margin-left:auto;font-size:13px;line-height:1.5;color:var(--purple);white-space:nowrap">${reportIcon('moon')} ${lentStr}&#8239;Toujeo</span>`:''}
       </div>
-      ${renderMealBlock(r.repas,r.bonus,displayIns)}
+      ${renderMealBlock(r.repas,r.bonus,r.insulineSource)}
       ${r.activite?`<div style="font-size:12px;color:var(--muted);margin-bottom:.25rem">${reportIcon('activity')} ${r.activite}</div>`:''}
       ${r.notes?`<div class="report-entry-note">${reportIcon('note')} ${r.notes}</div>`:''}
     `;
@@ -1143,7 +1142,6 @@ function renderReport(rows,preferredDate,periodDays){
     glycemie:parseFloat(r['Glycémie (mg/dL)']||r['glycemie']||r['Glycemie']||0),
     glycemieSource:String(r['Glycémie (mg/dL)']??r['glycemie']??r['Glycemie']??''),
     tendance:String(r['Tendance']||r['tendance']||''),
-    insuline:parseFloat(r['Total insuline (U)']||r['total_insuline']||r['Total insuline']||0),
     insulineSource:String(r['Total insuline (U)']??r['total_insuline']??r['Total insuline']??''),
     bonus:String(r['Bonus/Malus']||r['bonus']||''),
     insuline_lente:parseFloat(r['Insuline lente (U)']||r['insuline_lente']||0),
@@ -1218,6 +1216,10 @@ function buildReportPdf(data,daysFittingOnPage=new Set(),entriesFittingOnPage=ne
     if(!value.trim())return 'Non renseignée';
     return Number(value.replace(',','.'))===0?value+' U (valeur nulle ou non précisée)':value+' U';
   };
+  const rapidDose=value=>{
+    const raw=value.trim();
+    return raw&&!Number.isFinite(Number(raw.replace(',','.')))?'Valeur invalide : '+raw:dose(value);
+  };
   data.reportDays.forEach(day=>{
     const dayContent=[{
       table:{widths:['*','auto'],body:[[
@@ -1237,7 +1239,7 @@ function buildReportPdf(data,daysFittingOnPage=new Set(),entriesFittingOnPage=ne
             {text:day.date.split('-').reverse().join('/')+'\n'+(entry.heure||'Heure non renseignée'),style:'cardValue'}
           ]},
           {width:'36%',stack:[{text:'GLYCÉMIE',style:'cardLabel'},{text:glucoseLabel,style:'glucoseValue'}]},
-          {width:'*',stack:[{text:'INSULINE RAPIDE TOTALE',style:'cardLabel'},{text:dose(entry.insulineSource),style:'cardValue'}]}
+          {width:'*',stack:[{text:'INSULINE RAPIDE TOTALE',style:'cardLabel'},{text:rapidDose(entry.insulineSource),style:'cardValue'}]}
         ],columnGap:10}
       ]];
       if(entry.tendance.trim())rows.push([field('Tendance',entry.tendance)]);

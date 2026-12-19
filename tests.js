@@ -1003,6 +1003,43 @@ async function runTests() {
       }
     });
 
+    await runCase('Coherence du total rapide entre bilan et PDF', async () => {
+      const today = dateKeyDaysAgo(app, 0);
+      app.fetchEntries = async () => [
+        { date: today, heure: '08:00', repas: 'Pain: 2U', total_insuline: 5 },
+        { date: today, heure: '09:00', repas: 'Pain: 2U', total_insuline: 0 },
+        { date: today, heure: '10:00', repas: 'Pain: 2U' },
+        { date: today, heure: '11:00', repas: 'Pain: 2U', total_insuline: '<invalide>' },
+        { date: today, heure: '12:00', repas: 'Pain: 2U', total_insuline: '1,25' }
+      ];
+      const period = doc.getElementById('report-period');
+      const previousPeriod = period.value;
+      const pdfLibrary = app.pdfMake;
+      let documentDefinition;
+      app.pdfMake = { createPdf: definition => {
+        documentDefinition = definition;
+        return mockReportPdf(definition, async () => {});
+      } };
+      try {
+        period.value = '7';
+        await app.loadReport();
+        const totals = Array.from(doc.querySelectorAll('#entries-list .meal-report-total'));
+        const expected = ['5U Apidra', '0 U', 'Non renseignée', 'Valeur invalide : <invalide>', '1,25U Apidra'];
+        assertEqual(totals.length, expected.length, 'Chaque repas doit afficher son total enregistre');
+        expected.forEach((value, index) => assertEqual(totals[index].textContent.trim(), value, 'Total du bilan incorrect'));
+        assertEqual(totals[3].querySelector('invalide'), null, 'Une valeur invalide ne doit pas etre interpretee comme du HTML');
+        await app.exportReportPdf();
+        const day = documentDefinition.content.find(item => item.id === 'report-day-' + today);
+        const pdfTotals = day.stack.slice(1).map(entry => entry.stack[0].table.body[0][0].columns[2].stack[1].text);
+        ['5 U', '0 U (valeur nulle ou non précisée)', 'Non renseignée', 'Valeur invalide : <invalide>', '1,25 U'].forEach((value, index) => {
+          assertEqual(pdfTotals[index], value, 'Total du PDF incorrect');
+        });
+      } finally {
+        period.value = previousPeriod;
+        app.pdfMake = pdfLibrary;
+      }
+    });
+
     await runCase('Export PDF et chargements concurrents', async () => {
       const period = doc.getElementById('report-period');
       const button = doc.getElementById('report-export-btn');

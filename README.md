@@ -38,6 +38,10 @@ journée plus longue se poursuit sur les pages suivantes. Ses entrées sont
 La moyenne correspond aux mesures enregistrées dans le journal et non à une
 moyenne continue du capteur. Dans le bilan, un total affiché à « 0 U » peut
 correspondre à une dose non précisée, notamment pour les anciennes entrées.
+Le bilan et le PDF affichent le total d'insuline enregistré, sans le recalculer
+à partir des aliments. Il peut donc différer du détail du repas, notamment si
+une dose a été saisie sans nom d'aliment ; vérifiez toute incohérence avant de
+partager le bilan.
 
 Pour envoyer le bilan par mail, joignez le PDF exporté depuis votre application
 de messagerie. Vérifiez le destinataire et la pièce jointe avant l'envoi.
