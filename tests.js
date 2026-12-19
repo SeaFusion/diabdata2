@@ -398,6 +398,8 @@ async function runTests() {
         mic.click();
         assertEqual(recognition.continuous, false, 'La recherche vocale doit utiliser une dictee courte');
         assertEqual(mic.classList.contains('recording'), true, 'La dictee en cours doit etre visible');
+        assertEqual(mic.querySelector('use').getAttribute('href'), '#icon-stop', 'La dictee doit proposer l’arret');
+        assertEqual(mic.getAttribute('aria-pressed'), 'true', 'L’etat de la dictee doit etre accessible');
         recognition.onresult({ resultIndex: 0, results: [[{ transcript: ' banane ' }]] });
         assertEqual(search.value, 'banane', 'La dictee doit remplacer la recherche precedente');
         if (!Array.from(doc.querySelectorAll('.quick-food-btn')).some(button => button.textContent === '+ banane')) {
@@ -408,6 +410,12 @@ async function runTests() {
           throw new Error('Une erreur de dictee doit etre signalee.');
         }
         assertEqual(mic.classList.contains('recording'), false, 'Le micro doit revenir a son etat initial apres une erreur');
+        assertEqual(mic.querySelector('use').getAttribute('href'), '#icon-mic', 'L’icone du micro doit revenir apres une erreur');
+        assertEqual(mic.getAttribute('aria-pressed'), 'false', 'L’arret de la dictee doit etre accessible');
+        mic.click();
+        mic.click();
+        assertEqual(mic.querySelector('use').getAttribute('href'), '#icon-mic', 'Arreter la dictee doit restaurer le micro');
+        assertEqual(mic.getAttribute('aria-pressed'), 'false', 'La dictee arretee doit etre indiquee');
       } finally {
         app.SpeechRecognition = original;
         doc.getElementById('quick-food-search').value = '';
@@ -463,7 +471,8 @@ async function runTests() {
       const report = doc.createElement('div');
       report.innerHTML = app.renderMealBlock('<b>aliment</b> [portion : <i>8 pieces</i>]: 2U', '', 2);
       assertEqual(report.querySelector('b, i'), null, 'Les noms et portions personnalises doivent rester du texte dans le bilan');
-      assertEqual(report.querySelector('.meal-report-total').textContent, '💉 2U Apidra', 'Le total doit preciser l’insuline Apidra');
+      assertEqual(report.querySelector('.meal-report-total').textContent.trim(), '2U Apidra', 'Le total doit preciser l’insuline Apidra');
+      assertEqual(report.querySelector('.meal-report-total use').getAttribute('href'), '#icon-syringe', 'Le total doit afficher l’icone d’injection');
       report.innerHTML = app.renderMealBlock('aliment: 0U', '', 0);
       doc.body.appendChild(report);
       const noInsulin = report.querySelector('.meal-report-total');
@@ -836,7 +845,7 @@ async function runTests() {
       await new Promise(resolve => setTimeout(resolve, 0));
       assertEqual(deletedEntryId, 'entry-today-1', 'La suppression individuelle vise la mauvaise entree');
       assertEqual(doc.getElementById('day-title').textContent, app.humanDateLabel(todayKey), 'Le bilan doit rester sur le jour consulte apres une suppression');
-      assertEqual(doc.getElementById('delete-day-btn').textContent, '🗑︎', 'Le bouton de suppression de la journée doit contenir seulement la corbeille');
+      assertEqual(doc.querySelector('#delete-day-btn use').getAttribute('href'), '#icon-trash', 'Le bouton de suppression de la journée doit contenir une corbeille');
       assertEqual(doc.querySelectorAll('#delete-day-btn .delete-day-arrow').length, 0, 'La flèche ne doit plus apparaitre');
       assertEqual(doc.getElementById('delete-day-btn').getAttribute('aria-label'), `Supprimer l’entrée du ${app.humanDateLabel(todayKey)}`, 'Le bouton discret doit conserver son libelle accessible');
 
@@ -873,7 +882,7 @@ async function runTests() {
         const glucoseValue = Array.from(doc.querySelectorAll('.report-glucose-value')).find(element => element.textContent === '125');
         assertEqual(glucoseValue.parentElement.textContent.includes('Apidra'), false, 'Apidra ne doit plus etre affiche a cote de la glycemie');
         const insulinTotal = doc.querySelector('.meal-report-total');
-        assertEqual(insulinTotal.textContent, '💉 6U Apidra', 'La ligne Total doit reprendre la dose Apidra affichee auparavant a cote de la glycemie');
+        assertEqual(insulinTotal.textContent.trim(), '6U Apidra', 'La ligne Total doit reprendre la dose Apidra affichee auparavant a cote de la glycemie');
         assertEqual(app.getComputedStyle(insulinTotal).color, 'rgb(167, 139, 250)', 'La dose Apidra doit rester violette');
         const mealUnits = glucoseValue.parentElement.parentElement.querySelectorAll('.meal-unit');
         assertEqual(app.getComputedStyle(mealUnits[0]).color, app.getComputedStyle(insulinTotal).color, 'Les unites des aliments doivent etre violettes');

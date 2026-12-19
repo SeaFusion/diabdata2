@@ -967,6 +967,10 @@ function parseMealText(repas){
     });
 }
 
+function reportIcon(name){
+  return `<svg class="icon" aria-hidden="true"><use href="#icon-${name}"></use></svg>`;
+}
+
 function renderMealBlock(repas, rawBonus, totalInsuline){
   const meals=parseMealText(repas);
   const bonusLabel=rawBonus?formatBonusMalus(rawBonus):'';
@@ -991,7 +995,7 @@ function renderMealBlock(repas, rawBonus, totalInsuline){
   const noInsulin=Number.isFinite(insulinValue)&&insulinValue===0;
   const insulinLabel=noInsulin
     ? '<svg class="no-insulin-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3L13 13M13 3L3 13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg> Pas d’insuline'
-    : `💉 ${Number.isFinite(insulinValue)?(Math.round(insulinValue*10)/10)+'U':'—'}&#8239;Apidra`;
+    : `${reportIcon('syringe')} ${Number.isFinite(insulinValue)?(Math.round(insulinValue*10)/10)+'U':'—'}&#8239;Apidra`;
 
   return `
     <div class="meal-report">
@@ -1098,17 +1102,17 @@ function renderReportDay(){
     div.innerHTML=`
       <div class="report-entry-header">
         <span style="font-family:'DM Mono',monospace;font-size:13px;color:var(--muted)">${r.heure||'--:--'}</span>
-        <button type="button" class="entry-delete-btn" aria-label="Supprimer cette entrée" title="Supprimer cette entrée"${r.id?'':' disabled'}>🗑︎</button>
+        <button type="button" class="entry-delete-btn" aria-label="Supprimer cette entrée" title="Supprimer cette entrée"${r.id?'':' disabled'}>${reportIcon('trash')}</button>
       </div>
       <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:.35rem">
         <span class="report-glucose-value ${reportGlycemiaClass(r.glycemie)}" style="font-family:'DM Mono',monospace;font-size:28px;font-weight:600">${r.glycemie||'—'}</span>
         <span style="font-size:12px;color:var(--muted)">mg/dL</span>
         ${arrows?`<span${r.tendance==='Stable'?' class="trend-arrow-stable"':''} role="img" aria-label="${r.tendance}" title="${r.tendance}" style="font-size:24px;font-weight:600;color:${trendColor(r.tendance)}">${arrows}</span>`:''}
-        ${lentStr?`<span style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;font-size:13px;line-height:1.5;color:var(--purple);white-space:nowrap">🌙 ${lentStr}&#8239;Toujeo</span>`:''}
+        ${lentStr?`<span style="margin-left:auto;font-size:13px;line-height:1.5;color:var(--purple);white-space:nowrap">${reportIcon('moon')} ${lentStr}&#8239;Toujeo</span>`:''}
       </div>
       ${renderMealBlock(r.repas,r.bonus,displayIns)}
-      ${r.activite?`<div style="font-size:12px;color:var(--muted);margin-bottom:.25rem">🏃 ${r.activite}</div>`:''}
-      ${r.notes?`<div style="font-size:12px;color:var(--hint);font-style:italic">📝 ${r.notes}</div>`:''}
+      ${r.activite?`<div style="font-size:12px;color:var(--muted);margin-bottom:.25rem">${reportIcon('activity')} ${r.activite}</div>`:''}
+      ${r.notes?`<div style="font-size:12px;color:var(--hint);font-style:italic">${reportIcon('note')} ${r.notes}</div>`:''}
     `;
     const deleteEntryBtn=div.querySelector('.entry-delete-btn');
     const entryDeleteLabel=`Supprimer l’entrée du ${humanDateLabel(r.dateKey)} à ${r.heure||'heure inconnue'}`;
@@ -1377,6 +1381,12 @@ async function exportReportPdf(){
 
 let activeRecognition = null;
 
+function setVoiceRecording(button,recording){
+  button.classList.toggle('recording',recording);
+  button.setAttribute('aria-pressed',String(recording));
+  button.querySelector('use').setAttribute('href',recording?'#icon-stop':'#icon-mic');
+}
+
 function startVoiceField(fieldId, btnId, search=false){
   if(!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
     alert('Reconnaissance vocale non supportée. Utilisez Chrome ou Edge.');
@@ -1391,7 +1401,7 @@ function startVoiceField(fieldId, btnId, search=false){
   rec.continuous=!search;
   rec.interimResults=!search;
   activeRecognition=rec;
-  btn.classList.add('recording');btn.textContent='⏹';
+  setVoiceRecording(btn,true);
   const base=field.value;
   rec.onresult=e=>{
     if(search){
@@ -1409,17 +1419,17 @@ function startVoiceField(fieldId, btnId, search=false){
   rec.onerror=e=>{
     console.error('Speech error',e.error);
     if(search&&e.error!=='aborted')document.getElementById('quick-food-status').textContent='Dictée indisponible : '+e.error;
-    btn.classList.remove('recording');btn.textContent='🎤';
+    setVoiceRecording(btn,false);
     if(activeRecognition===rec)activeRecognition=null;
   };
   rec.onend=()=>{
-    btn.classList.remove('recording');btn.textContent='🎤';
+    setVoiceRecording(btn,false);
     if(activeRecognition===rec)activeRecognition=null;
   };
   if(search)document.getElementById('quick-food-status').textContent='';
   try{rec.start()}
   catch(error){
-    btn.classList.remove('recording');btn.textContent='🎤';
+    setVoiceRecording(btn,false);
     if(activeRecognition===rec)activeRecognition=null;
     console.error('Impossible de démarrer la dictée :',error);
     if(search)document.getElementById('quick-food-status').textContent='Impossible de démarrer la dictée : '+error.message;

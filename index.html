@@ -12,6 +12,19 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.7-2L20 12M4 12l2.8 5a7 7 0 0 0 11.7-2"/></symbol>
+  <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M4 20l4-.8L19 8l-3-3L5 16zM14.5 6.5l3 3"/></symbol>
+  <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h17M8 16v-4M13 16V7M18 16V10"/></symbol>
+  <symbol id="icon-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></symbol>
+  <symbol id="icon-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/></symbol>
+  <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></symbol>
+  <symbol id="icon-save" viewBox="0 0 24 24"><path d="M5 3h12l3 3v15H4V3zM8 3v6h8V3M8 21v-7h8v7"/></symbol>
+  <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M19 15A8 8 0 0 1 9 5a8 8 0 1 0 10 10z"/></symbol>
+  <symbol id="icon-syringe" viewBox="0 0 24 24"><path d="M14 4l6 6M16 3l5 5M5 19l9-9M10 7l7 7-6 6-7-7zM3 21l3-3M11 12l2 2M8 15l2 2"/></symbol>
+  <symbol id="icon-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-6 4 12 3-6h4"/></symbol>
+  <symbol id="icon-note" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></symbol>
+</svg>
 <div id="login-screen" style="position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;z-index:1000">
   <p style="color:var(--muted)">Connectez-vous pour accéder au journal</p>
   <button id="login-btn" class="submit-btn" style="width:auto;padding:.85rem 1.5rem">Se connecter avec Google</button>
@@ -20,13 +33,13 @@
   <header>
     <img class="logo" src="diabdata-logo.png" alt="Diab'data" width="78" height="52">
     <h1>Suivi des glycémies</h1>
-    <button type="button" class="refresh-icon reset-icon visible" id="reset-icon" onclick="resetForm()" aria-label="Réinitialiser le formulaire" title="Réinitialiser le formulaire">↺</button>
-    <button class="refresh-icon" id="refresh-icon" onclick="loadReport()" title="Actualiser">🔄</button>
+    <button type="button" class="refresh-icon reset-icon visible" id="reset-icon" onclick="resetForm()" aria-label="Réinitialiser le formulaire" title="Réinitialiser le formulaire"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
+    <button class="refresh-icon" id="refresh-icon" onclick="loadReport()" aria-label="Actualiser" title="Actualiser"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
   </header>
 
   <div class="tabs">
-    <button class="tab active" onclick="switchTab('saisie',this)">✏️ Saisie</button>
-    <button class="tab" onclick="switchTab('rapport',this)">📊 Bilan</button>
+    <button class="tab active" onclick="switchTab('saisie',this)"><svg class="icon" aria-hidden="true"><use href="#icon-edit"></use></svg> Saisie</button>
+    <button class="tab" onclick="switchTab('rapport',this)"><svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg> Bilan</button>
   </div>
 
   <!-- SAISIE -->
@@ -80,14 +93,14 @@
         <div class="card-title"><span class="dot"></span> Activité physique</div>
         <div style="display:flex;gap:8px;align-items:flex-start">
           <div class="field" style="flex:1"><input type="text" id="activite" placeholder="ex : 30 min de vélo, marche 1h…"></div>
-          <button class="mic-btn" id="mic-activite" onclick="startVoiceField('activite','mic-activite')" title="Dicter" style="margin-top:0;height:38px;width:38px">🎤</button>
+          <button class="mic-btn" id="mic-activite" onclick="startVoiceField('activite','mic-activite')" aria-label="Dicter l’activité" title="Dicter" style="margin-top:0;height:38px;width:38px"><svg class="icon" aria-hidden="true"><use href="#icon-mic"></use></svg></button>
         </div>
       </div>
       <div class="card">
         <div class="card-title"><span class="dot"></span> Notes libres</div>
         <div style="display:flex;gap:8px;align-items:flex-start">
           <div class="field" style="flex:1"><textarea id="notes" placeholder="Observations, contexte, ressenti…"></textarea></div>
-          <button class="mic-btn" id="mic-notes" onclick="startVoiceField('notes','mic-notes')" title="Dicter" style="height:38px;width:38px">🎤</button>
+          <button class="mic-btn" id="mic-notes" onclick="startVoiceField('notes','mic-notes')" aria-label="Dicter les notes" title="Dicter" style="height:38px;width:38px"><svg class="icon" aria-hidden="true"><use href="#icon-mic"></use></svg></button>
         </div>
       </div>
       <div class="step-nav step-activity-nav">
@@ -128,7 +141,7 @@
               <input type="text" id="meal-preset-bonus" placeholder="ex : +6 ou -3" oninput="updatePresetBonus()">
             </div>
             <div class="total-row">
-              <span class="total-label">⟨/⟩ Total insuline rapide</span>
+              <span class="total-label"><svg class="icon" aria-hidden="true"><use href="#icon-syringe"></use></svg> Total insuline rapide</span>
               <span class="total-val" id="meal-preset-total">0 U</span>
             </div>
           </div>
@@ -142,8 +155,8 @@
           <details class="modele-manager">
             <summary class="modele-btn">Gérer les modèles</summary>
             <div class="modele-manager-actions">
-              <button class="modele-btn" onclick="updateSelectedModele()" title="Remplacer le modèle par les repas actuels">↻ Mettre à jour</button>
-              <button class="modele-btn" onclick="deleteSelectedModele()" title="Supprimer le modèle">🗑 Supprimer</button>
+              <button class="modele-btn" onclick="updateSelectedModele()" title="Remplacer le modèle par les repas actuels"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg> Mettre à jour</button>
+              <button class="modele-btn" onclick="deleteSelectedModele()" title="Supprimer le modèle"><svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg> Supprimer</button>
             </div>
           </details>
         </div>
@@ -152,7 +165,7 @@
           <label for="quick-food-search">Rechercher un aliment</label>
           <div class="quick-food-search-row">
             <input type="text" id="quick-food-search" placeholder="ex : riz, pomme…" oninput="renderQuickFoods()">
-            <button type="button" class="mic-btn" id="mic-quick-food" onclick="startVoiceField('quick-food-search','mic-quick-food',true)" aria-label="Dicter un aliment à rechercher" title="Dicter un aliment">🎤</button>
+            <button type="button" class="mic-btn" id="mic-quick-food" onclick="startVoiceField('quick-food-search','mic-quick-food',true)" aria-label="Dicter un aliment à rechercher" title="Dicter un aliment"><svg class="icon" aria-hidden="true"><use href="#icon-mic"></use></svg></button>
           </div>
           <div id="quick-food-label" class="quick-food-label"></div>
           <div id="quick-food-list" class="quick-food-list"></div>
@@ -180,7 +193,7 @@
         <div class="meal-header"><span>Aliment</span><span></span></div>
         <div id="meal-list"></div>
         <button class="add-meal-btn" onclick="addMeal()">+ Ajouter un aliment</button>
-        <button class="add-meal-btn" onclick="saveAsModele()">💾 Enregistrer ce repas comme modèle</button>
+        <button class="add-meal-btn" onclick="saveAsModele()"><svg class="icon" aria-hidden="true"><use href="#icon-save"></use></svg> Enregistrer ce repas comme modèle</button>
         <div class="sep"></div>
         <div class="row">
           <div class="field">
@@ -190,7 +203,7 @@
           <div></div>
         </div>
         <div class="total-row">
-          <span class="total-label">⟨/⟩ Total insuline rapide</span>
+          <span class="total-label"><svg class="icon" aria-hidden="true"><use href="#icon-syringe"></use></svg> Total insuline rapide</span>
           <span class="total-val" id="total-insulin">0 U</span>
         </div>
         </div>
@@ -204,13 +217,13 @@
     <!-- Étape 4 : Insuline lente -->
     <div class="step-panel" id="step-4">
       <div class="card">
-        <div class="card-title"><span class="dot"></span> Insuline lente <span class="badge">🌙 1× / jour — soir</span></div>
+        <div class="card-title"><span class="dot"></span> Insuline lente <span class="badge"><svg class="icon" aria-hidden="true"><use href="#icon-moon"></use></svg> 1× / jour — soir</span></div>
         <div class="toggle-row" onclick="toggleSlow()">
           <span class="toggle-label">Prise d'insuline lente ?</span>
           <div class="toggle" id="slow-toggle"></div>
         </div>
         <div class="slow-panel" id="slow-panel">
-          <span class="syringe">💉</span>
+          <svg class="icon syringe" aria-hidden="true"><use href="#icon-syringe"></use></svg>
           <div class="field">
             <label>Dose (unités)</label>
             <input type="number" id="insuline-lente" placeholder="ex : 20" min="0" step="1">
@@ -274,7 +287,7 @@
             <strong id="day-title">—</strong>
             <div class="day-subtitle-row">
               <span id="day-subtitle">0 entrée</span>
-              <button type="button" class="delete-day-btn" id="delete-day-btn" aria-label="Supprimer la journée" title="Supprimer la journée" disabled><span class="delete-day-trash" aria-hidden="true">🗑︎</span></button>
+              <button type="button" class="delete-day-btn" id="delete-day-btn" aria-label="Supprimer la journée" title="Supprimer la journée" disabled><svg class="icon delete-day-trash" aria-hidden="true"><use href="#icon-trash"></use></svg></button>
             </div>
           </div>
           <button class="day-nav-btn" id="day-next" onclick="changeReportDay(1)" title="Jour suivant">›</button>
