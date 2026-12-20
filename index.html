@@ -177,8 +177,13 @@
         <div id="meal-bolus-only" hidden>
           <button type="button" class="meal-mode-return" onclick="setMealMode('menu')">← Retour au choix</button>
           <div class="field meal-bolus-only-field">
-            <label for="bolus-only">Dose de bolus (U)</label>
-            <input type="text" id="bolus-only" inputmode="decimal" placeholder="ex : +6 ou -3" oninput="updateBolusOnly()">
+            <span class="meal-bolus-label" id="bolus-only-label">Dose de bolus (U)</span>
+            <div class="meal-bolus-counter" role="group" aria-labelledby="bolus-only-label">
+              <button type="button" class="modele-btn resucrage-count-btn" id="bolus-only-minus" onclick="changeBolusOnly(-1)" aria-label="Retirer 1 unité de bolus" disabled>−</button>
+              <output id="bolus-only" aria-live="polite" aria-atomic="true">0 U</output>
+              <button type="button" class="modele-btn resucrage-count-btn" id="bolus-only-plus" onclick="changeBolusOnly(1)" aria-label="Ajouter 1 unité de bolus">+</button>
+            </div>
+            <p class="hint">Ajustez par unité et vérifiez la dose avant l’enregistrement.</p>
           </div>
           <div class="total-row">
             <span class="total-label"><svg class="icon" aria-hidden="true"><use href="#icon-syringe"></use></svg> Total insuline rapide</span>

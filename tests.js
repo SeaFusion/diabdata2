@@ -146,6 +146,48 @@ async function runTests() {
       }
     });
 
+    await runCase('Utiliser un repas depuis la gestion affiche la saisie chargee', async () => {
+      resetApp(app);
+      app.fetchModeles = async () => [
+        { id: 'a', nom: 'Repas A', repas: [{ name: 'aliment A', grammes: '100', insulin: '2' }], bonus: '' },
+        { id: 'b', nom: 'Repas B', repas: [{ name: 'aliment B', grammes: '150', insulin: '5' }], bonus: '+1' }
+      ];
+      await app.refreshModeles();
+      const manager = doc.getElementById('modele-manager');
+      manager.open = true;
+      try {
+        for (const mode of ['modele', 'custom', 'bolus', 'resucrage', 'manual', 'menu']) {
+          resetApp(app);
+          app.setMealMode('modele');
+          const select = doc.getElementById('meal-preset-select');
+          select.value = 'a';
+          app.selectMealPreset();
+          if (mode !== 'modele') app.setMealMode(mode);
+          app.openMealManagement();
+          doc.querySelector('#modele-items [data-modele-id="b"]').click();
+          const use = doc.querySelector('#modele-items button[aria-label="Utiliser Repas B"]');
+          app.confirm = () => false;
+          use.click();
+          assertEqual(doc.getElementById('meal-management-view').hidden, false, 'Refuser doit conserver la gestion ouverte');
+          assertEqual(app.collectData().repas.includes('aliment A'), true, 'Refuser doit conserver le repas precedent');
+          app.confirm = () => true;
+          use.click();
+          assertEqual(doc.getElementById('meal-management-view').hidden, true, 'Confirmer doit fermer la gestion');
+          assertEqual(doc.getElementById('meal-manual').hidden, false, 'Le repas charge doit etre affiche dans Manuel');
+          assertEqual(doc.querySelector('#meal-list input[type="text"]').value, 'aliment B', 'Le repas affiche doit etre celui charge');
+          assertEqual(doc.querySelector('#meal-list input[type="number"]').value, '150', 'La quantite affichee doit correspondre au repas charge');
+          assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '5', 'La dose affichee doit correspondre au repas charge');
+          assertEqual(doc.getElementById('total-insulin').textContent, '6 U', 'Le total affiche doit inclure le bonus du repas charge');
+          assertEqual(app.collectData().repas.includes('aliment B'), true, 'Le repas affiche doit correspondre aux donnees enregistrees');
+          assertEqual(doc.getElementById('quick-modele-status').textContent.includes('Vérifiez'), true, 'La verification des doses doit etre rappelee');
+        }
+      } finally {
+        app.confirm = () => true;
+        manager.open = false;
+        resetApp(app);
+      }
+    });
+
     await runCase('Dialogues de confirmation et de saisie', async () => {
       const stubs = { confirmAction: app.confirmAction, promptAction: app.promptAction, showNotice: app.showNotice };
       const frameStyle = appFrame.style.cssText;
@@ -422,11 +464,11 @@ async function runTests() {
       const bolusButton = doc.querySelector('#meal-mode-menu button[onclick*="startBolusOnly"]');
       assertEqual(bolusButton.textContent, 'Bolus seul (Hyper)', 'Le choix rapide doit etre present');
       bolusButton.click();
-      assertEqual(doc.getElementById('meal-bolus-only').hidden, false, 'Le choix rapide doit ouvrir le champ bolus seul');
+      assertEqual(doc.getElementById('meal-bolus-only').hidden, false, 'Le choix rapide doit ouvrir le compteur bolus seul');
       assertEqual(doc.getElementById('meal-manual').hidden, true, 'Le mode bolus seul ne doit pas afficher les aliments');
-      doc.getElementById('bolus-only').value = '+2';
-      doc.getElementById('bolus-only').dispatchEvent(new app.Event('input', { bubbles: true }));
-      assertEqual(doc.getElementById('bonus').value, '+2', 'Le champ rapide doit synchroniser le bolus');
+      doc.getElementById('bolus-only-plus').click();
+      doc.getElementById('bolus-only-plus').click();
+      assertEqual(doc.getElementById('bonus').value, '2', 'Le compteur doit synchroniser le bolus');
       assertEqual(app.collectData().repas, '', 'Le bolus seul ne doit pas enregistrer d’aliment');
       assertEqual(app.collectData().total_insuline, 2, 'Le bolus seul doit devenir le total');
       doc.querySelector('#meal-bolus-only .meal-mode-return').click();
@@ -517,6 +559,38 @@ async function runTests() {
       }
       resetApp(app);
       app.clearCustomFoods();
+    });
+
+    await runCase('Compteur du bolus seul', () => {
+      resetApp(app);
+      app.startBolusOnly();
+      const dose = doc.getElementById('bolus-only');
+      const minus = doc.getElementById('bolus-only-minus');
+      const plus = doc.getElementById('bolus-only-plus');
+      assertEqual(dose.tagName, 'OUTPUT', 'La dose ne doit pas etre saisissable au clavier');
+      assertEqual(dose.textContent, '0 U', 'Le bolus doit commencer a zero');
+      assertEqual(minus.disabled, true, 'Le minimum doit etre zero');
+      plus.click();
+      plus.click();
+      assertEqual(dose.textContent, '2 U', 'Chaque appui sur plus doit ajouter une unite');
+      assertEqual(app.collectData().total_insuline, 2, 'Le total doit correspondre au compteur');
+      minus.click();
+      assertEqual(dose.textContent, '1 U', 'Moins doit retirer une unite');
+      minus.click();
+      minus.click();
+      assertEqual(dose.textContent, '0 U', 'Le compteur ne doit pas descendre sous zero');
+      assertEqual(app.collectData().total_insuline, 0, 'Le total doit rester a zero au minimum');
+      plus.click();
+      app.setMealMode('menu');
+      app.confirm = () => false;
+      app.startBolusOnly();
+      assertEqual(app.collectData().total_insuline, 1, 'Refuser le remplacement doit conserver la dose');
+      assertEqual(doc.getElementById('meal-mode-menu').hidden, false, 'Refuser doit conserver le menu');
+      app.confirm = () => true;
+      app.startBolusOnly();
+      assertEqual(dose.textContent, '0 U', 'Confirmer une nouvelle saisie doit initialiser a zero');
+      assertEqual(app.collectData().total_insuline, 0, 'Le total doit suivre la reinitialisation');
+      resetApp(app);
     });
 
     await runCase('Chargement et nouvelles tentatives des choix rapides', async () => {

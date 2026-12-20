@@ -8,6 +8,7 @@ let customFoods=[], customFoodsLoadId=0, customFoodsReady=false, customFoodsBusy
 let resucrages=[], resucragesLoadId=0, resucragesReady=false, resucragesBusy=false;
 let expandedResucrageId=null;
 let mealMode='menu', mealPresetPrevious='';
+let bolusOnlyDose=0;
 
 const dialogQueue=[];
 let activeDialog=null;
@@ -1114,7 +1115,14 @@ function useModele(id,statusId='modele-status'){
       return;
     }
     applyModeleData(modele);
-    document.getElementById(statusId).textContent='Repas type calculé chargé dans la saisie ci-dessous. Vérifiez les quantités et les doses.';
+    const message='Repas type calculé chargé dans la saisie ci-dessous. Vérifiez les quantités et les doses.';
+    if(!document.getElementById('meal-management-view').hidden){
+      closeMealManagement(false);
+      editCurrentMeal();
+      document.getElementById('quick-modele-status').textContent=message;
+    }else{
+      document.getElementById(statusId).textContent=message;
+    }
   };
   if(hasMealData())return confirmAction('Le repas et son bolus / malus actuellement saisis seront remplacés.',use,
     {title:'Remplacer le repas ?',confirmLabel:'Remplacer'});
@@ -1202,22 +1210,32 @@ function startBolusOnly(){
     meals=[];
     document.getElementById('meal-list').innerHTML='';
     addMeal();
-    document.getElementById('bolus-only').value=document.getElementById('bonus').value.trim();
+    bolusOnlyDose=0;
     setMealMode('bolus');
     updateBolusOnly();
-    document.getElementById('bolus-only').focus();
+    document.getElementById('bolus-only-plus').focus();
   };
-  if(hasMealData())return confirmAction('Le repas actuellement saisi sera remplacé par une saisie de bolus seule.',apply,
+  if(hasMealData())return confirmAction('Le repas et le bolus / malus actuellement saisis seront remplacés. Le bolus seul commencera à 0 U.',apply,
     {title:'Saisir un bolus seul ?',confirmLabel:'Continuer'});
   apply();
 }
 
 function updateBolusOnly(){
-  const value=document.getElementById('bolus-only').value.trim();
-  document.getElementById('bonus').value=value;
+  document.getElementById('bolus-only').textContent=bolusOnlyDose+' U';
+  document.getElementById('bolus-only-minus').disabled=bolusOnlyDose===0;
+  document.getElementById('bolus-only-plus').disabled=bolusOnlyDose===Number.MAX_SAFE_INTEGER;
+  document.getElementById('bonus').value=String(bolusOnlyDose);
   updateTotal();
   document.getElementById('bolus-only-total').textContent=document.getElementById('total-insulin').textContent;
   renderMealPresetSummary();
+}
+
+function changeBolusOnly(delta){
+  if(mealMode!=='bolus'||![1,-1].includes(delta))return;
+  const next=bolusOnlyDose+delta;
+  if(!Number.isSafeInteger(next)||next<0)return;
+  bolusOnlyDose=next;
+  updateBolusOnly();
 }
 
 function editCurrentMeal(){
@@ -1603,7 +1621,7 @@ function resetForm(){
     renderModeleManager();
     document.getElementById('slow-toggle').className='toggle';
     document.getElementById('slow-panel').className='slow-panel';
-    ['glycemie','bonus','bolus-only','activite','notes','insuline-lente'].forEach(id=>document.getElementById(id).value='');
+    ['glycemie','bonus','activite','notes','insuline-lente'].forEach(id=>document.getElementById(id).value='');
     document.querySelectorAll('.trend-btn').forEach(b=>b.classList.remove('active'));
     document.getElementById('status-msg').className='status';
     clearTimeout(saveFeedbackTimer);

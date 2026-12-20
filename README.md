@@ -13,8 +13,11 @@ Dans « Repas & insuline rapide », choisissez un repas type calculé ou un repa
 dose à estimer pour afficher son détail et ajuster le bolus / malus. Un choix
 remplace le repas en cours après confirmation. « Modifier ce repas » ouvre
 directement « Manuel » avec la saisie en cours, sans modifier le repas enregistré.
-Le choix « Bolus seul (Hyper) » ouvre directement un champ dédié pour saisir une dose
-sans repas ni aliment, puis revient au menu avec le total à jour.
+Le choix « Bolus seul (Hyper) » ouvre un compteur initialisé à 0 U, ajustable
+uniquement avec les boutons + et −, par pas de 1 U et sans descendre sous 0.
+Vérifiez la dose avant l’enregistrement. Revenir au menu conserve la saisie ;
+choisir à nouveau « Bolus seul » remplace la saisie en cours après confirmation
+et réinitialise le compteur à 0 U.
 Le bouton « Gérer », accessible dans tous les modes de l’étape 3, ouvre la
 gestion des repas types calculés, resucrages et repas préparés avec dose à
 estimer. Revenir à la saisie conserve le mode et les informations en cours.
@@ -39,8 +42,8 @@ puis choisissez « Modifier » pour ajuster le nom, les aliments et le bolus / m
 dans son formulaire. Un seul repas est déplié à la fois ; une confirmation est
 demandée avant d'abandonner des modifications. La saisie en cours n'est pas modifiée.
 « Utiliser » charge la version enregistrée du repas type calculé dans la saisie en cours,
-après confirmation si nécessaire. Vérifier les quantités et les doses : modifier
-les grammes peut recalculer une dose estimée.
+après confirmation si nécessaire, et affiche ce repas dans « Manuel ». Vérifier
+les quantités et les doses : modifier les grammes peut recalculer une dose estimée.
 Le micro à côté de la recherche permet aussi de dicter un aliment ou un repas type calculé avec un
 navigateur compatible.
 Une ligne avec une quantité ou une dose mais sans nom est conservée dans le
