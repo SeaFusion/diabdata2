@@ -482,6 +482,7 @@ async function runTests() {
       select.value = 'midi';
       select.dispatchEvent(new app.Event('change', { bubbles: true }));
       assertEqual(doc.getElementById('meal-preset-details').hidden, false, 'Le detail du modele doit etre visible');
+      assertEqual(doc.getElementById('meal-prepared-dose-note').hidden, true, 'Un repas sans portion preparee ne doit pas afficher le rappel');
       if (!doc.getElementById('meal-preset-summary').textContent.includes('pates cuites · 160 g · 5 U')) {
         throw new Error('Le resume doit montrer les aliments, quantites et doses du modele.');
       }
@@ -532,6 +533,9 @@ async function runTests() {
       if (!doc.getElementById('meal-preset-summary').textContent.includes('sushi maison · 8 pièces · 4.5 U')) {
         throw new Error('Le resume doit montrer la portion et la dose de l’aliment personnalise.');
       }
+      const preparedNote = doc.getElementById('meal-prepared-dose-note');
+      assertEqual(preparedNote.hidden, false, 'Le detail du repas prepare doit afficher le rappel');
+      assertEqual(preparedNote.textContent.includes('ne recalcule pas'), true, 'Le rappel doit expliquer que la dose ne change pas automatiquement');
       assertEqual(bonus.value, '', 'Un nouvel aliment ne doit pas reutiliser le bonus precedent');
       doc.getElementById('meal-preset-bonus-plus').click();
       assertEqual(app.collectData().total_insuline, 5.5, 'Le bonus doit s’appliquer a la dose personnalisee');
@@ -543,6 +547,8 @@ async function runTests() {
       assertEqual(doc.getElementById('bonus').value, '1', 'Le bonus du repas prepare doit etre conserve');
       const portion = doc.querySelector('#meal-list input[id^="meal-portion-"]');
       assertEqual(portion.value, '8 pièces', 'La portion du repas prepare doit etre editable');
+      const portionNote = doc.getElementById(portion.getAttribute('aria-describedby'));
+      assertEqual(portionNote.textContent.includes('ne recalcule pas'), true, 'Le champ portion doit etre associe au rappel');
       portion.value = '10 pièces';
       portion.dispatchEvent(new app.Event('input', { bubbles: true }));
       assertEqual(insulin.value, '4.5', 'Modifier la portion ne doit pas recalculer la dose');
@@ -827,6 +833,7 @@ async function runTests() {
       app.confirm = () => true;
       choice('hypo-1').click();
       assertEqual(app.collectData().repas, 'Resucrage - Jus [portion : 1 unité]: 0U', 'Le resucrage et sa quantite doivent figurer dans le journal');
+      assertEqual(doc.querySelector('#meal-list .meal-prepared-note'), null, 'Un resucrage ne doit pas recevoir le rappel des repas prepares');
       assertEqual(app.collectData().bonus, '', 'Le bolus precedent doit etre remplace');
       assertEqual(app.collectData().total_insuline, 0, 'Le resucrage ne doit pas calculer de dose');
       app.confirm = () => { throw new Error('Une nouvelle confirmation ne doit pas etre demandee'); };

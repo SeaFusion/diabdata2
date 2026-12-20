@@ -908,7 +908,16 @@ function createMealRow(m,onUpdate=updateMeal,onRemove=removeMeal,requirePortion=
     }
     portionInput.oninput=()=>{validatePortion();onUpdate(m.id,'portion',portionInput.value)};
     validatePortion();
-    portionFields.append(portionLabel,portionInput,portionStatus);
+    portionFields.append(portionLabel,portionInput);
+    if(!m.resucrage){
+      const portionNote=document.createElement('p');
+      portionNote.id='meal-portion-note-'+m.id;
+      portionNote.className='insulin-estimate-note meal-prepared-note';
+      portionNote.textContent='Modifier la portion ne recalcule pas la dose d’insuline. Vérifiez la portion et la dose.';
+      portionInput.setAttribute('aria-describedby',portionNote.id);
+      portionFields.appendChild(portionNote);
+    }
+    portionFields.appendChild(portionStatus);
     nameWrapper.appendChild(portionFields);
   }
   nameWrapper.appendChild(grmLabel);
@@ -1173,6 +1182,7 @@ function renderMealPresetSummary(){
     list.appendChild(item);
   }
   document.getElementById('meal-preset-details').hidden=!hasMealData();
+  document.getElementById('meal-prepared-dose-note').hidden=!entered.some(m=>m.portion&&!m.resucrage);
   const names=entered.map(m=>(m.name.trim()||'aliment non renseigné')+(isCountedResucrage(m)?' · '+m.portion:'')).join(', ');
   const bonus=document.getElementById('bonus').value.trim();
   document.getElementById('meal-current-summary').textContent=hasMealData()

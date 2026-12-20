@@ -61,7 +61,8 @@ ne remplace pas la saisie en cours. La dose est réutilisée telle quelle :
 elle ne varie pas avec le poids. Vérifier la portion et la dose à chaque
 utilisation ; la portion et la dose restent modifiables dans « Manuel » pour le
 repas en cours, sans modifier le repas enregistré ni recalculer la dose. Les
-repas enregistrés peuvent être modifiés ou supprimés dans « Gérer », sous
+écrans de détail et de modification rappellent de vérifier la portion et la dose.
+Les repas enregistrés peuvent être modifiés ou supprimés dans « Gérer », sous
 « Gérer les repas avec dose à estimer ». Les anciens aliments personnalisés
 restent disponibles sous ce nouveau nom.
 
