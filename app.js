@@ -995,6 +995,7 @@ function resetModeleEditor(){
   document.getElementById('modele-editor-meals').textContent='';
   document.getElementById('modele-editor-status').textContent='';
   document.getElementById('modele-editor').hidden=true;
+  renderBonusCounter('editor');
 }
 
 function cancelModeleEditor(){
@@ -1027,6 +1028,7 @@ function markModeleEditorDirty(){modeleEditorDirty=true}
 function updateModeleEditorMeal(id,field,value){
   const meal=modeleEditorMeals.find(item=>item.id===id);
   if(meal){meal[field]=value;markModeleEditorDirty()}
+  renderBonusCounter('editor');
 }
 
 function removeModeleEditorMeal(id){
@@ -1034,11 +1036,13 @@ function removeModeleEditorMeal(id){
   const row=document.getElementById('meal-row-'+id);
   if(row)row.remove();
   markModeleEditorDirty();
+  renderBonusCounter('editor');
 }
 
 function appendModeleEditorMeal(meal){
   modeleEditorMeals.push(meal);
   document.getElementById('modele-editor-meals').appendChild(createMealRow(meal,updateModeleEditorMeal,removeModeleEditorMeal,false));
+  renderBonusCounter('editor');
 }
 
 function addModeleEditorMeal(){
@@ -1347,14 +1351,9 @@ function selectMealPreset(){
   apply();
 }
 
-function updatePresetBonus(){
-  document.getElementById('bonus').value=document.getElementById('meal-preset-bonus').value;
-  updateTotal();
-  renderMealPresetSummary();
-}
-
 function saveAsModele(){
   if(modelesBusy)return;
+  if(!validateCurrentBonus())return;
   const filled=meals.filter(m=>m.name);
   if(!filled.length){showNotice('Ajoutez au moins un aliment avant d’enregistrer un repas type calculé.');return}
   if(!validateMealPortions())return;
@@ -1405,6 +1404,10 @@ async function saveModeleEdits(event){
   }
   for(const input of document.querySelectorAll('#modele-editor-meals input[type="number"]')){
     if(!input.checkValidity()){input.reportValidity();return}
+  }
+  if(!bonusState(document.getElementById('modele-editor-bonus').value,modeleEditorMeals).valid){
+    renderBonusCounter('editor');
+    return;
   }
   const data={
     nom,
@@ -1496,13 +1499,112 @@ function updateMeal(id,field,val){
   updateTotal();
 }
 
+function decimalUnits(value){
+  const raw=String(value??'').trim().replace(',','.');
+  if(!raw)return {units:0n,scale:0};
+  const match=raw.match(/^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:e([+-]?\d+))?$/i);
+  if(!match||raw.length>1000||!Number.isFinite(Number(raw))||Math.abs(Number(raw))>=Number.MAX_SAFE_INTEGER)return null;
+  const fraction=match[3]??match[4]??'';
+  const exponent=Number(match[5]||0);
+  if(!Number.isSafeInteger(exponent)||Math.abs(exponent)>1000)return null;
+  let units=BigInt((match[2]||'0')+fraction);
+  let scale=fraction.length-exponent;
+  if(scale<0){units*=10n**BigInt(-scale);scale=0}
+  if(match[1]==='-')units=-units;
+  return {units,scale};
+}
+
+function formatDecimalUnits(amount){
+  const negative=amount.units<0n;
+  let digits=(negative?-amount.units:amount.units).toString().padStart(amount.scale+1,'0');
+  if(amount.scale){
+    const split=digits.length-amount.scale;
+    const fraction=digits.slice(split).replace(/0+$/,'');
+    digits=digits.slice(0,split)+(fraction?'.'+fraction:'');
+  }
+  return (negative?'-':'')+digits;
+}
+
+function bonusState(raw,entries){
+  const correction=decimalUnits(raw);
+  if(!correction)return {valid:false,reason:'invalid-bonus'};
+  const doses=entries.map(meal=>decimalUnits(meal.insulin));
+  if(doses.some(dose=>!dose||dose.units<0n))return {valid:false,reason:'invalid-dose',correction};
+  const scale=Math.max(correction.scale,...doses.map(dose=>dose.scale));
+  const scaled=amount=>amount.units*10n**BigInt(scale-amount.scale);
+  const total=doses.reduce((sum,dose)=>sum+scaled(dose),scaled(correction));
+  return {valid:total>=0n,reason:total<0n?'negative-total':'',correction};
+}
+
+function nextMealBonus(raw,delta){
+  const amount=decimalUnits(raw);
+  if(!amount)return null;
+  const next={units:amount.units+BigInt(delta)*10n**BigInt(amount.scale),scale:amount.scale};
+  const formatted=formatDecimalUnits(next);
+  return decimalUnits(formatted)?formatted:null;
+}
+
+function renderBonusCounter(kind){
+  const editor=kind==='editor';
+  const input=document.getElementById(editor?'modele-editor-bonus':'bonus');
+  const entries=editor?modeleEditorMeals:meals;
+  const raw=input.value.trim();
+  const state=bonusState(raw,entries);
+  const nextMinus=nextMealBonus(raw,-1);
+  const nextPlus=nextMealBonus(raw,1);
+  const canDecrease=nextMinus!==null&&bonusState(nextMinus,entries).valid;
+  const canIncrease=nextPlus!==null&&state.reason!=='invalid-bonus'&&state.reason!=='invalid-dose';
+  const fractional=state.correction&&state.correction.units%10n**BigInt(state.correction.scale)!==0n;
+  const message=state.reason==='invalid-bonus'?'Bolus / malus invalide : réinitialisez-le pour le corriger.':
+    state.reason==='invalid-dose'?'Vérifiez les doses des aliments.':
+    state.reason==='negative-total'?'Le total d’insuline ne peut pas être négatif. Ajustez le bolus / malus ou les doses.':'';
+  const ids=editor?['modele-editor-bonus']:['bonus','meal-preset-bonus'];
+  ids.forEach(id=>{
+    const output=document.getElementById(id==='meal-preset-bonus'?id:id+'-output');
+    const displayed=raw&&state.correction&&state.correction.units>0n&&!raw.startsWith('+')?'+'+raw:raw||'0';
+    output.textContent=displayed+' U';
+    document.getElementById(id+'-minus').disabled=!canDecrease;
+    document.getElementById(id+'-plus').disabled=!canIncrease;
+    document.getElementById(id+'-status').textContent=message;
+    document.getElementById(id+'-reset').hidden=state.reason!=='invalid-bonus'&&!fractional;
+  });
+  return state;
+}
+
+function changeMealBonus(kind,delta){
+  if(!['current','editor'].includes(kind)||![1,-1].includes(delta))return;
+  const input=document.getElementById(kind==='editor'?'modele-editor-bonus':'bonus');
+  const entries=kind==='editor'?modeleEditorMeals:meals;
+  const current=bonusState(input.value,entries);
+  const next=nextMealBonus(input.value,delta);
+  if(next===null||current.reason==='invalid-bonus'||current.reason==='invalid-dose')return;
+  if(delta<0&&!bonusState(next,entries).valid)return;
+  input.value=next;
+  if(kind==='editor'){markModeleEditorDirty();renderBonusCounter('editor')}
+  else{updateTotal();renderMealPresetSummary()}
+}
+
+function resetMealBonus(kind){
+  if(!['current','editor'].includes(kind))return;
+  document.getElementById(kind==='editor'?'modele-editor-bonus':'bonus').value='0';
+  if(kind==='editor'){markModeleEditorDirty();renderBonusCounter('editor')}
+  else{updateTotal();renderMealPresetSummary()}
+}
+
+function validateCurrentBonus(){
+  const state=renderBonusCounter('current');
+  if(state.valid)return true;
+  showNotice('Vérifiez le bolus / malus et les doses : le total d’insuline doit être valide et ne peut pas être négatif.','Vérification nécessaire');
+  return false;
+}
+
 function updateTotal(){
   const s=meals.reduce((a,m)=>a+(parseFloat(m.insulin)||0),0);
   const b=parseFloat(document.getElementById('bonus').value.replace(',','.'))||0;
-  const total=(Math.round((s+b)*10)/10)+' U';
+  const state=renderBonusCounter('current');
+  const total=state.reason==='invalid-bonus'||state.reason==='invalid-dose'?'—':(Math.round((s+b)*10)/10)+' U';
   document.getElementById('total-insulin').textContent=total;
   document.getElementById('meal-preset-total').textContent=total;
-  document.getElementById('meal-preset-bonus').value=document.getElementById('bonus').value;
 }
 
 function collectData(){
@@ -1587,7 +1689,7 @@ function setSaveButtons(disabled,text){
 }
 
 async function submitData(){
-  if(saveInProgress||!validateGlycemie()||!validateMealPortions()) return;
+  if(saveInProgress||!validateGlycemie()||!validateCurrentBonus()||!validateMealPortions()) return;
   const data=collectData();
   const mealNames=meals.map(m=>m.name);
   saveInProgress=true;
@@ -2314,6 +2416,7 @@ function goBackFromSummary(){goStep(summaryReturnStep)}
 
 function goStep(n){
   if(currentStep===1&&n>1&&!validateGlycemie()) return;
+  if(((currentStep===3&&n>3)||n===5)&&!validateCurrentBonus())return;
   if(n===5&&currentStep!==5){
     summaryReturnStep=currentStep;
     document.getElementById('status-msg').className='status';

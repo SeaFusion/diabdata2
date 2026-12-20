@@ -292,9 +292,10 @@ async function runTests() {
       try {
         appFrame.style.display = 'block';
         appFrame.style.height = '667px';
-        for (const id of ['date', 'time', 'bonus', 'insuline-lente']) {
+        for (const id of ['date', 'time', 'insuline-lente']) {
           assertEqual(doc.querySelector(`label[for="${id}"]`).control, doc.getElementById(id), 'Chaque libelle doit etre associe a son champ');
         }
+        assertEqual(doc.querySelector('[aria-labelledby="bonus-label"]').getAttribute('role'), 'group', 'Le compteur doit etre associe a son libelle');
         for (const width of [320, 360, 375]) {
           appFrame.style.width = `${width}px`;
           const row = doc.querySelector('.date-time-row');
@@ -484,11 +485,12 @@ async function runTests() {
       if (!doc.getElementById('meal-preset-summary').textContent.includes('pates cuites · 160 g · 5 U')) {
         throw new Error('Le resume doit montrer les aliments, quantites et doses du modele.');
       }
-      assertEqual(doc.getElementById('meal-preset-bonus').value, '+1', 'Le bonus du modele doit etre conserve');
+      assertEqual(doc.getElementById('meal-preset-bonus').textContent, '+1 U', 'Le bonus du modele doit etre conserve');
       assertEqual(doc.getElementById('meal-preset-total').textContent, '6 U', 'Le total du modele doit inclure son bonus');
-      const bonus = doc.getElementById('meal-preset-bonus');
-      bonus.value = '-2';
-      bonus.dispatchEvent(new app.Event('input', { bubbles: true }));
+      const bonus = doc.getElementById('bonus');
+      doc.getElementById('meal-preset-bonus-minus').click();
+      doc.getElementById('meal-preset-bonus-minus').click();
+      doc.getElementById('meal-preset-bonus-minus').click();
       assertEqual(doc.getElementById('bonus').value, '-2', 'Le bonus rapide doit synchroniser la saisie manuelle');
       assertEqual(app.collectData().total_insuline, 3, 'Le bonus rapide doit modifier les donnees enregistrees');
       select.value = 'invalide';
@@ -531,15 +533,14 @@ async function runTests() {
         throw new Error('Le resume doit montrer la portion et la dose de l’aliment personnalise.');
       }
       assertEqual(bonus.value, '', 'Un nouvel aliment ne doit pas reutiliser le bonus precedent');
-      bonus.value = '+1';
-      bonus.dispatchEvent(new app.Event('input', { bubbles: true }));
+      doc.getElementById('meal-preset-bonus-plus').click();
       assertEqual(app.collectData().total_insuline, 5.5, 'Le bonus doit s’appliquer a la dose personnalisee');
       doc.querySelector('.meal-preset-edit').click();
       assertEqual(doc.getElementById('meal-manual').hidden, false, 'Le raccourci doit aussi fonctionner pour un repas prepare');
       const insulin = doc.querySelector('#meal-list input[type="number"]:last-of-type');
       assertEqual(insulin.value, '4.5', 'La dose doit etre conservee dans le mode manuel');
       assertEqual(app.collectData().repas.includes('[portion : 8 pièces]'), true, 'La portion doit etre conservee dans le mode manuel');
-      assertEqual(doc.getElementById('bonus').value, '+1', 'Le bonus du repas prepare doit etre conserve');
+      assertEqual(doc.getElementById('bonus').value, '1', 'Le bonus du repas prepare doit etre conserve');
       const portion = doc.querySelector('#meal-list input[id^="meal-portion-"]');
       assertEqual(portion.value, '8 pièces', 'La portion du repas prepare doit etre editable');
       portion.value = '10 pièces';
@@ -590,6 +591,86 @@ async function runTests() {
       app.startBolusOnly();
       assertEqual(dose.textContent, '0 U', 'Confirmer une nouvelle saisie doit initialiser a zero');
       assertEqual(app.collectData().total_insuline, 0, 'Le total doit suivre la reinitialisation');
+      resetApp(app);
+    });
+
+    await runCase('Bolus et malus des repas restent synchronises et non negatifs', async () => {
+      resetApp(app);
+      doc.getElementById('glycemie').value = '120';
+      app.goStep(3);
+      app.setMealMode('manual');
+      const insulin = doc.querySelector('#meal-list input[type="number"]:last-of-type');
+      insulin.value = '2.5';
+      insulin.dispatchEvent(new app.Event('input', { bubbles: true }));
+      const minus = doc.getElementById('bonus-minus');
+      minus.click();
+      minus.click();
+      assertEqual(doc.getElementById('bonus').value, '-2', 'Le malus doit etre autorise par pas de 1 U');
+      assertEqual(doc.getElementById('bonus-output').textContent, '-2 U', 'Le compteur manuel doit afficher le malus');
+      assertEqual(doc.getElementById('meal-preset-bonus').textContent, '-2 U', 'Le compteur rapide doit etre synchronise');
+      assertEqual(doc.getElementById('total-insulin').textContent, '0.5 U', 'Le total doit conserver les doses decimales');
+      assertEqual(minus.disabled, true, 'Le compteur doit bloquer un malus qui rendrait le total negatif');
+      insulin.value = '1';
+      insulin.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(doc.getElementById('bonus-status').textContent.includes('négatif'), true, 'Une reduction de dose doit signaler un total negatif sans modifier le malus');
+      app.alert = () => {};
+      app.goStep(4);
+      assertEqual(doc.getElementById('step-3').classList.contains('active'), true, 'Un total negatif doit empecher de continuer');
+      let saved = false;
+      app.saveEntry = async () => { saved = true; };
+      await app.submitData();
+      assertEqual(saved, false, 'Un total negatif ne doit pas etre enregistre');
+      doc.getElementById('bonus-plus').click();
+      assertEqual(doc.getElementById('total-insulin').textContent, '0 U', 'Augmenter le malus doit permettre de corriger un total negatif');
+      app.goStep(4);
+      assertEqual(doc.getElementById('step-4').classList.contains('active'), true, 'Un total corrige doit permettre de continuer');
+      resetApp(app);
+    });
+
+    await runCase('Corrections historiques decimales ou invalides', async () => {
+      resetApp(app);
+      app.fetchModeles = async () => [
+        { id: 'fraction', nom: 'Fraction', repas: [{ name: 'repas', insulin: '2.5' }], bonus: '-0.5' },
+        { id: 'incorrect', nom: 'Invalide', repas: [{ name: 'repas', insulin: '2' }], bonus: '2abc' }
+      ];
+      await app.refreshModeles();
+      app.setMealMode('modele');
+      const select = doc.getElementById('meal-preset-select');
+      select.value = 'fraction';
+      app.selectMealPreset();
+      assertEqual(doc.getElementById('meal-preset-bonus').textContent, '-0.5 U', 'Une correction decimale existante doit rester inchangee');
+      assertEqual(app.bonusState('-0.3', [{ insulin: '0.1' }, { insulin: '0.2' }]).valid, true, 'La limite zero doit etre exacte avec des decimales');
+      assertEqual(doc.getElementById('meal-preset-bonus-reset').hidden, false, 'Une correction decimale doit pouvoir etre remise explicitement a zero');
+      doc.getElementById('meal-preset-bonus-plus').click();
+      assertEqual(doc.getElementById('bonus').value, '0.5', 'Un pas de 1 U doit conserver la partie decimale');
+      doc.getElementById('meal-preset-bonus-minus').click();
+      assertEqual(doc.getElementById('bonus').value, '-0.5', 'Un aller-retour doit conserver exactement la correction');
+      app.confirm = () => true;
+      select.value = 'incorrect';
+      app.selectMealPreset();
+      assertEqual(doc.getElementById('bonus').value, '2abc', 'Une correction historique invalide ne doit pas etre modifiee silencieusement');
+      assertEqual(doc.getElementById('meal-preset-total').textContent, '—', 'Une correction invalide ne doit pas donner un total trompeur');
+      assertEqual(doc.getElementById('meal-preset-bonus-status').textContent.includes('invalide'), true, 'La correction invalide doit etre signalee');
+      assertEqual(doc.getElementById('meal-preset-bonus-reset').hidden, false, 'La correction invalide doit pouvoir etre reinitialisee explicitement');
+      doc.getElementById('meal-preset-bonus-reset').click();
+      assertEqual(doc.getElementById('bonus').value, '0', 'La reinitialisation doit etre explicite');
+      app.editModele('fraction');
+      assertEqual(doc.getElementById('modele-editor-bonus-output').textContent, '-0.5 U', 'La gestion doit conserver la correction decimale');
+      doc.getElementById('modele-editor-bonus-minus').click();
+      assertEqual(doc.getElementById('modele-editor-bonus').value, '-1.5', 'La gestion doit utiliser le meme compteur');
+      doc.getElementById('modele-editor-bonus-minus').click();
+      assertEqual(doc.getElementById('modele-editor-bonus-minus').disabled, true, 'La gestion doit aussi empecher un total negatif');
+      const editorDose = doc.querySelector('#modele-editor-meals input[type="number"]:last-of-type');
+      editorDose.value = '1';
+      editorDose.dispatchEvent(new app.Event('input', { bubbles: true }));
+      let updated = false;
+      app.updateModele = async () => { updated = true; };
+      await app.saveModeleEdits({ preventDefault() {} });
+      assertEqual(updated, false, 'Le modele ne doit pas etre enregistre avec un total negatif');
+      assertEqual(doc.getElementById('modele-editor-bonus-status').textContent.includes('négatif'), true, 'La gestion doit signaler un total devenu negatif');
+      doc.getElementById('modele-editor-bonus-plus').click();
+      doc.getElementById('modele-editor-bonus-plus').click();
+      assertEqual(doc.getElementById('modele-editor-bonus-status').textContent, '', 'Le message doit disparaitre apres correction');
       resetApp(app);
     });
 
@@ -1325,9 +1406,7 @@ async function runTests() {
       assertEqual(doc.querySelector('#meal-list .meal-item input[type="number"]:last-of-type').value, '3', 'La dose calculee pour 100g de banane est incorrecte');
       assertEqual(doc.getElementById('total-insulin').textContent, '3 U', 'Le total sans bonus est incorrect');
 
-      const bonus = doc.getElementById('bonus');
-      bonus.value = '-1';
-      bonus.dispatchEvent(new app.Event('input', { bubbles: true }));
+      doc.getElementById('bonus-minus').click();
       assertEqual(doc.getElementById('total-insulin').textContent, '2 U', 'Le malus n’est pas applique au total');
       assertEqual(app.collectData().total_insuline, 2, 'Le total enregistre ne correspond pas au total affiche');
     });

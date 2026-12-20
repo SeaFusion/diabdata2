@@ -165,8 +165,15 @@
             <p class="hint">Vérifiez les portions et les doses. Les modifications concernent uniquement le repas en cours.</p>
             <button type="button" class="modele-btn meal-preset-edit" onclick="editCurrentMeal()">Modifier ce repas</button>
             <div class="field meal-preset-bonus">
-              <label for="meal-preset-bonus">Bolus / Malus insuline</label>
-              <input type="text" id="meal-preset-bonus" placeholder="ex : +6 ou -3" oninput="updatePresetBonus()">
+              <span class="meal-bolus-label" id="meal-preset-bonus-label">Bolus / Malus insuline</span>
+              <div class="meal-bolus-counter" role="group" aria-labelledby="meal-preset-bonus-label">
+                <button type="button" class="modele-btn resucrage-count-btn" id="meal-preset-bonus-minus" onclick="changeMealBonus('current',-1)" aria-label="Retirer 1 unité du bolus ou malus">−</button>
+                <output id="meal-preset-bonus" aria-live="polite" aria-atomic="true">0 U</output>
+                <button type="button" class="modele-btn resucrage-count-btn" id="meal-preset-bonus-plus" onclick="changeMealBonus('current',1)" aria-label="Ajouter 1 unité au bolus ou malus">+</button>
+              </div>
+              <p class="hint">Pas de 1 U ; total minimum : 0 U.</p>
+              <p class="hint bonus-counter-status" id="meal-preset-bonus-status" role="status"></p>
+              <button type="button" class="modele-btn" id="meal-preset-bonus-reset" onclick="resetMealBonus('current')" hidden>Réinitialiser le bolus / malus à 0 U</button>
             </div>
             <div class="total-row">
               <span class="total-label"><svg class="icon" aria-hidden="true"><use href="#icon-syringe"></use></svg> Total insuline rapide</span>
@@ -223,8 +230,16 @@
         <div class="sep"></div>
         <div class="row">
           <div class="field">
-            <label for="bonus">Bolus / Malus insuline</label>
-            <input type="text" id="bonus" placeholder="ex : +6 ou -3" oninput="updateTotal()">
+            <span class="meal-bolus-label" id="bonus-label">Bolus / Malus insuline</span>
+            <input type="hidden" id="bonus">
+            <div class="meal-bolus-counter" role="group" aria-labelledby="bonus-label">
+              <button type="button" class="modele-btn resucrage-count-btn" id="bonus-minus" onclick="changeMealBonus('current',-1)" aria-label="Retirer 1 unité du bolus ou malus">−</button>
+              <output id="bonus-output" aria-live="polite" aria-atomic="true">0 U</output>
+              <button type="button" class="modele-btn resucrage-count-btn" id="bonus-plus" onclick="changeMealBonus('current',1)" aria-label="Ajouter 1 unité au bolus ou malus">+</button>
+            </div>
+            <p class="hint">Pas de 1 U ; total minimum : 0 U.</p>
+            <p class="hint bonus-counter-status" id="bonus-status" role="status"></p>
+            <button type="button" class="modele-btn" id="bonus-reset" onclick="resetMealBonus('current')" hidden>Réinitialiser le bolus / malus à 0 U</button>
           </div>
           <div></div>
         </div>
@@ -255,8 +270,16 @@
                   <p class="hint">Vérifiez les quantités et les doses. Modifier les grammes peut recalculer la dose estimée.</p>
                   <div id="modele-editor-meals"></div>
                   <button type="button" class="add-meal-btn" onclick="addModeleEditorMeal()">+ Ajouter un aliment</button>
-                  <label for="modele-editor-bonus">Bolus / Malus insuline</label>
-                  <input id="modele-editor-bonus" type="text" placeholder="ex : +6 ou -3" oninput="markModeleEditorDirty()">
+                  <span class="meal-bolus-label" id="modele-editor-bonus-label">Bolus / Malus insuline</span>
+                  <input id="modele-editor-bonus" type="hidden" oninput="markModeleEditorDirty()">
+                  <div class="meal-bolus-counter" role="group" aria-labelledby="modele-editor-bonus-label">
+                    <button type="button" class="modele-btn resucrage-count-btn" id="modele-editor-bonus-minus" onclick="changeMealBonus('editor',-1)" aria-label="Retirer 1 unité du bolus ou malus du modèle">−</button>
+                    <output id="modele-editor-bonus-output" aria-live="polite" aria-atomic="true">0 U</output>
+                    <button type="button" class="modele-btn resucrage-count-btn" id="modele-editor-bonus-plus" onclick="changeMealBonus('editor',1)" aria-label="Ajouter 1 unité au bolus ou malus du modèle">+</button>
+                  </div>
+                  <p class="hint">Pas de 1 U ; total minimum : 0 U.</p>
+                  <p class="hint bonus-counter-status" id="modele-editor-bonus-status" role="status"></p>
+                  <button type="button" class="modele-btn" id="modele-editor-bonus-reset" onclick="resetMealBonus('editor')" hidden>Réinitialiser le bolus / malus à 0 U</button>
                   <p id="modele-editor-status" class="hint" role="status"></p>
                   <div class="custom-food-actions">
                     <button type="submit" class="modele-btn">Enregistrer les modifications</button>

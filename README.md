@@ -13,6 +13,10 @@ Dans « Repas & insuline rapide », choisissez un repas type calculé ou un repa
 dose à estimer pour afficher son détail et ajuster le bolus / malus. Un choix
 remplace le repas en cours après confirmation. « Modifier ce repas » ouvre
 directement « Manuel » avec la saisie en cours, sans modifier le repas enregistré.
+Pour un repas, les boutons + et − ajustent le bolus / malus par pas de 1 U.
+Un malus est possible tant que le total d’insuline reste positif ou nul.
+Si une modification des doses rend le total négatif, corrigez-le avant de
+continuer ou d’enregistrer. Les anciennes corrections décimales sont conservées.
 Le choix « Bolus seul (Hyper) » ouvre un compteur initialisé à 0 U, ajustable
 uniquement avec les boutons + et −, par pas de 1 U et sans descendre sous 0.
 Vérifiez la dose avant l’enregistrement. Revenir au menu conserve la saisie ;
