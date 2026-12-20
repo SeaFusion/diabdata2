@@ -132,8 +132,10 @@
         <div id="meal-mode-menu">
           <p class="meal-mode-intro">Comment souhaitez-vous renseigner le repas ?</p>
           <div class="meal-mode-options">
-            <button type="button" class="modele-btn" onclick="setMealMode('modele')">Repas type</button>
+            <button type="button" class="modele-btn" onclick="setMealMode('modele')">Repas type calculé</button>
             <button type="button" class="modele-btn" onclick="setMealMode('custom')">Repas préparé avec dose à estimer</button>
+            <button type="button" class="modele-btn" onclick="startBolusOnly()">Bolus seul (Hyper)</button>
+            <button type="button" class="modele-btn" onclick="setMealMode('resucrage')">Resucrage (Hypo)</button>
             <button type="button" class="modele-btn" onclick="setMealMode('manual')">Manuel</button>
           </div>
           <p id="meal-current-summary" class="hint" role="status"></p>
@@ -146,13 +148,19 @@
           </div>
           <p id="meal-preset-status" class="hint" role="status"></p>
           <button type="button" class="modele-btn" id="meal-preset-retry" onclick="retryMealPreset()" hidden>Réessayer le chargement</button>
+          <button type="button" class="modele-btn" id="meal-custom-create" onclick="openCustomFoodCreator()" hidden>+ Créer un repas préparé</button>
+          <div id="meal-custom-creator" hidden>
+            <div id="meal-custom-form-slot"></div>
+            <div id="meal-custom-status-slot"></div>
+            <button type="button" class="modele-btn" id="meal-custom-close" onclick="closeCustomFoodCreator()">Fermer</button>
+          </div>
           <div id="meal-preset-details" hidden>
             <div class="quick-foods-title">Repas en cours</div>
             <ul id="meal-preset-summary" class="meal-preset-summary"></ul>
             <p class="hint">Vérifiez les portions et les doses. Les modifications concernent uniquement le repas en cours.</p>
             <button type="button" class="modele-btn meal-preset-edit" onclick="editCurrentMeal()">Modifier ce repas</button>
             <div class="field meal-preset-bonus">
-              <label for="meal-preset-bonus">Bonus / Malus insuline</label>
+              <label for="meal-preset-bonus">Bolus / Malus insuline</label>
               <input type="text" id="meal-preset-bonus" placeholder="ex : +6 ou -3" oninput="updatePresetBonus()">
             </div>
             <div class="total-row">
@@ -161,33 +169,54 @@
             </div>
           </div>
         </div>
+        <div id="meal-bolus-only" hidden>
+          <button type="button" class="meal-mode-return" onclick="setMealMode('menu')">← Retour au choix</button>
+          <div class="field meal-bolus-only-field">
+            <label for="bolus-only">Dose de bolus (U)</label>
+            <input type="text" id="bolus-only" inputmode="decimal" placeholder="ex : +6 ou -3" oninput="updateBolusOnly()">
+          </div>
+          <div class="total-row">
+            <span class="total-label"><svg class="icon" aria-hidden="true"><use href="#icon-syringe"></use></svg> Total insuline rapide</span>
+            <span class="total-val" id="bolus-only-total">0 U</span>
+          </div>
+        </div>
+        <div id="meal-resucrage" hidden>
+          <button type="button" class="meal-mode-return" onclick="setMealMode('menu')">← Retour au choix</button>
+          <div class="quick-foods-title">Ajouter un resucrage</div>
+          <p class="hint">Chaque clic ajoute une unité du modèle.</p>
+          <div id="resucrage-choices" class="resucrage-choices"></div>
+          <ul id="resucrage-selected" class="resucrage-selected" aria-label="Resucrages sélectionnés" aria-live="polite"></ul>
+          <p class="hint">Aucune dose d’insuline n’est calculée automatiquement.</p>
+          <p id="resucrage-choice-status" class="hint" role="status"></p>
+          <button type="button" class="modele-btn" id="resucrage-choice-retry" onclick="loadResucrages()" hidden>Réessayer le chargement</button>
+        </div>
         <div id="meal-manual" hidden>
         <button type="button" class="meal-mode-return" onclick="setMealMode('menu')">← Retour au choix</button>
         <p class="insulin-estimate-note">Doses automatiques : ratio de référence <strong id="insulin-ratio">8 g/U</strong>.</p>
         <div class="quick-foods">
           <div class="quick-foods-title">Composer rapidement</div>
-          <label for="quick-food-search">Rechercher un aliment ou un repas type</label>
+          <label for="quick-food-search">Rechercher un aliment ou un repas type calculé</label>
           <div class="quick-food-search-row">
             <input type="text" id="quick-food-search" placeholder="ex : riz, pomme…" oninput="renderQuickFoods()">
-            <button type="button" class="mic-btn" id="mic-quick-food" onclick="startVoiceField('quick-food-search','mic-quick-food',true)" aria-label="Dicter un aliment ou un repas type à rechercher" title="Dicter une recherche"><svg class="icon" aria-hidden="true"><use href="#icon-mic"></use></svg></button>
+            <button type="button" class="mic-btn" id="mic-quick-food" onclick="startVoiceField('quick-food-search','mic-quick-food',true)" aria-label="Dicter un aliment ou un repas type calculé à rechercher" title="Dicter une recherche"><svg class="icon" aria-hidden="true"><use href="#icon-mic"></use></svg></button>
           </div>
           <div id="quick-food-label" class="quick-food-label"></div>
           <div id="quick-food-list" class="quick-food-list"></div>
           <p id="quick-modele-status" class="hint" role="status"></p>
-          <button type="button" class="modele-btn" id="quick-modele-retry" onclick="retryModeles()" hidden>Réessayer les repas types</button>
+          <button type="button" class="modele-btn" id="quick-modele-retry" onclick="retryModeles()" hidden>Réessayer les repas types calculés</button>
           <p id="quick-food-status" class="hint" role="status"></p>
           <details class="custom-food-manager" id="modele-manager">
-            <summary>Gérer les repas types</summary>
+            <summary>Gérer les repas types calculés</summary>
             <p class="hint">Ouvrez un repas pour le modifier ou utiliser sa version enregistrée dans la saisie en cours.</p>
             <div id="modele-editor-home"><div id="modele-editor" hidden>
               <form id="modele-form" onsubmit="saveModeleEdits(event)">
                 <fieldset id="modele-editor-fields">
-                  <label for="modele-name">Nom du repas type</label>
+                  <label for="modele-name">Nom du repas type calculé</label>
                   <input id="modele-name" type="text" required oninput="markModeleEditorDirty()">
                   <p class="hint">Vérifiez les quantités et les doses. Modifier les grammes peut recalculer la dose estimée.</p>
                   <div id="modele-editor-meals"></div>
                   <button type="button" class="add-meal-btn" onclick="addModeleEditorMeal()">+ Ajouter un aliment</button>
-                  <label for="modele-editor-bonus">Bonus / Malus insuline</label>
+                  <label for="modele-editor-bonus">Bolus / Malus insuline</label>
                   <input id="modele-editor-bonus" type="text" placeholder="ex : +6 ou -3" oninput="markModeleEditorDirty()">
                   <p id="modele-editor-status" class="hint" role="status"></p>
                   <div class="custom-food-actions">
@@ -201,8 +230,20 @@
             <p id="modele-status" class="hint" role="status"></p>
             <button type="button" class="modele-btn" id="modele-retry" onclick="retryModeles()" hidden>Réessayer le chargement</button>
           </details>
+          <details class="custom-food-manager" id="resucrage-manager">
+            <summary>Gérer resucrage</summary>
+            <form id="resucrage-create-form" onsubmit="createResucrage(event)">
+              <label for="resucrage-name">Nom du resucrage</label>
+              <input id="resucrage-name" type="text" maxlength="80" required>
+              <button type="submit" class="modele-btn" id="resucrage-create" disabled>Créer un modèle</button>
+            </form>
+            <div id="resucrage-items"></div>
+            <p id="resucrage-status" class="hint" role="status"></p>
+            <button type="button" class="modele-btn" id="resucrage-retry" onclick="loadResucrages()" hidden>Réessayer le chargement</button>
+          </details>
           <details class="custom-food-manager" id="custom-food-manager" ontoggle="prefillCustomFood()">
             <summary>Gérer les repas avec dose à estimer</summary>
+            <div id="custom-food-form-home">
             <form id="custom-food-form" onsubmit="saveCustomFood(event)">
               <p class="hint">Pour un repas déjà préparé, indiquez la portion et votre estimation de la dose.</p>
               <label for="custom-food-name">Nom du repas</label>
@@ -217,19 +258,20 @@
                 <button type="button" class="modele-btn" id="custom-food-cancel" onclick="resetCustomFoodForm()" hidden>Annuler</button>
               </div>
             </form>
+            </div>
             <div id="custom-food-items"></div>
           </details>
-          <p id="custom-food-status" class="hint" role="status"></p>
+          <div id="custom-food-status-home"><p id="custom-food-status" class="hint" role="status"></p></div>
           <button type="button" class="modele-btn" id="custom-food-retry" onclick="loadCustomFoods()" hidden>Réessayer le chargement</button>
         </div>
         <div class="meal-header" id="meal-list-heading" tabindex="-1" aria-label="Aliments du repas en cours"><span>Aliment</span><span></span></div>
         <div id="meal-list"></div>
         <button class="add-meal-btn" onclick="addMeal()">+ Ajouter un aliment</button>
-        <button class="add-meal-btn" id="modele-save-new" onclick="saveAsModele()"><svg class="icon" aria-hidden="true"><use href="#icon-save"></use></svg> Enregistrer comme nouveau repas type</button>
+        <button class="add-meal-btn" id="modele-save-new" onclick="saveAsModele()"><svg class="icon" aria-hidden="true"><use href="#icon-save"></use></svg> Enregistrer comme nouveau repas type calculé</button>
         <div class="sep"></div>
         <div class="row">
           <div class="field">
-            <label for="bonus">Bonus / Malus insuline</label>
+            <label for="bonus">Bolus / Malus insuline</label>
             <input type="text" id="bonus" placeholder="ex : +6 ou -3" oninput="updateTotal()">
           </div>
           <div></div>

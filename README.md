@@ -9,36 +9,46 @@ l'application ; les actions de suppression ou d'abandon demandent confirmation.
 
 ## Composition rapide des repas
 
-Dans « Repas & insuline rapide », choisissez un repas type ou un repas préparé avec
-dose à estimer pour afficher son détail et ajuster le bonus / malus. Un choix
+Dans « Repas & insuline rapide », choisissez un repas type calculé ou un repas préparé avec
+dose à estimer pour afficher son détail et ajuster le bolus / malus. Un choix
 remplace le repas en cours après confirmation. « Modifier ce repas » ouvre
 directement « Manuel » avec la saisie en cours, sans modifier le repas enregistré.
+Le choix « Bolus seul (Hyper) » ouvre directement un champ dédié pour saisir une dose
+sans repas ni aliment, puis revient au menu avec le total à jour.
+« Resucrage (Hypo) » permet d’ajouter des modèles composés d’un nom précisant
+l’unité, par exemple « Verre de jus ». Chaque clic ajoute une unité ; les boutons + et − permettent
+de modifier la quantité, et zéro retire l’élément. Le premier choix remplace
+une autre saisie en cours après confirmation, sans calcul automatique d’insuline.
+Les modèles se créent, se modifient et se suppriment dans « Manuel », sous
+« Gérer resucrage ». Les portions des anciens modèles restent conservées et affichées.
 « Manuel » donne accès à la saisie
-et à la gestion des repas types et repas préparés ; « Retour au choix » conserve la saisie.
+et à la gestion des repas types calculés et repas préparés ; « Retour au choix » conserve la saisie.
 
 En mode manuel, recherchez ou choisissez un aliment, puis
 indiquez sa quantité. Les suggestions récentes proviennent du journal existant ;
 elles ne réutilisent pas les quantités ni les doses précédentes. Un repas
-récurrent peut être enregistré avec « Enregistrer comme nouveau repas type ». Les
-modèles déjà enregistrés restent disponibles comme repas types.
-La recherche trouve également les repas types par leur nom : les sélectionner
+récurrent peut être enregistré avec « Enregistrer comme nouveau repas type calculé ». Les
+modèles déjà enregistrés restent disponibles comme repas types calculés.
+La recherche trouve également les repas types calculés par leur nom : les sélectionner
 charge leur version enregistrée, après confirmation si la saisie contient déjà
-un repas ou un bonus / malus.
-Dans « Composer rapidement », ouvrez « Gérer les repas types », dépliez un repas
-puis choisissez « Modifier » pour ajuster le nom, les aliments et le bonus / malus
+un repas ou un bolus / malus.
+Dans « Composer rapidement », ouvrez « Gérer les repas types calculés », dépliez un repas
+puis choisissez « Modifier » pour ajuster le nom, les aliments et le bolus / malus
 dans son formulaire. Un seul repas est déplié à la fois ; une confirmation est
 demandée avant d'abandonner des modifications. La saisie en cours n'est pas modifiée.
-« Utiliser » charge la version enregistrée du repas type dans la saisie en cours,
+« Utiliser » charge la version enregistrée du repas type calculé dans la saisie en cours,
 après confirmation si nécessaire. Vérifier les quantités et les doses : modifier
 les grammes peut recalculer une dose estimée.
-Le micro à côté de la recherche permet aussi de dicter un aliment ou un repas type avec un
+Le micro à côté de la recherche permet aussi de dicter un aliment ou un repas type calculé avec un
 navigateur compatible.
 Une ligne avec une quantité ou une dose mais sans nom est conservée dans le
 journal sous « Aliment non renseigné ».
 
 Pour un repas déjà préparé, par exemple à la cantine, « Repas préparé avec dose
 à estimer » permet d'enregistrer une portion et une dose estimées par
-l'utilisateur pour le compte connecté. La dose est réutilisée telle quelle :
+l'utilisateur pour le compte connecté. Utilisez « Créer un repas préparé » sur
+la page de choix, puis sélectionnez le repas créé dans la liste ; la création
+ne remplace pas la saisie en cours. La dose est réutilisée telle quelle :
 elle ne varie pas avec le poids. Vérifier la portion et la dose à chaque
 utilisation ; la portion et la dose restent modifiables dans « Manuel » pour le
 repas en cours, sans modifier le repas enregistré ni recalculer la dose. Les repas enregistrés
@@ -46,8 +56,21 @@ peuvent aussi y être modifiés ou supprimés dans « Gérer les repas avec dose
 estimer ». Les anciens aliments personnalisés restent disponibles sous ce nouveau nom.
 
 Les règles Firestore doivent limiter l'accès à
-`users/{uid}/alimentsPersonnalises` à l'utilisateur authentifié correspondant.
+`users/{uid}/alimentsPersonnalises` et `users/{uid}/resucrages` à l'utilisateur authentifié correspondant.
 Vérifier ces règles dans le projet Firebase avant utilisation.
+
+Si le chargement des modèles de resucrage échoue avec une erreur de permissions,
+ajoutez la règle suivante dans le bloc `match /databases/{database}/documents`
+des règles Firestore existantes, puis publiez-les dans la console Firebase :
+
+```firestore
+match /users/{uid}/resucrages/{id} {
+  allow read, write: if request.auth != null && request.auth.uid == uid;
+}
+```
+
+Conservez les autres règles et vérifiez qu'aucune règle plus large ne donne
+accès aux données d'un autre utilisateur.
 
 ## Export du bilan en PDF
 

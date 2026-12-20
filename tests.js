@@ -161,7 +161,7 @@ async function runTests() {
         assertEqual(cancelled, true, 'Fermer le dialogue doit annuler');
 
         let entered = '';
-        app.promptAction('Nom du repas type', value => { entered = value; });
+        app.promptAction('Nom du repas type calculé', value => { entered = value; });
         assertEqual(doc.activeElement, input, 'La saisie du nom doit recevoir le focus');
         input.value = '   ';
         input.dispatchEvent(new app.Event('input', { bubbles: true }));
@@ -200,13 +200,13 @@ async function runTests() {
         assertEqual(name.value, 'autre repas', 'Annuler le remplacement doit conserver la saisie');
         app.useModele('dialog-test');
         await closeWith(() => confirm.click());
-        assertEqual(doc.querySelector('#meal-list input[type="text"]').value, 'pomme', 'Confirmer doit charger le repas type');
+        assertEqual(doc.querySelector('#meal-list input[type="text"]').value, 'pomme', 'Confirmer doit charger le repas type calculé');
         let deleted = false;
         app.deleteModele = async () => { deleted = true; };
         app.fetchModeles = async () => deleted ? [] : [{ id: 'dialog-test', ...saved }];
         app.deleteSelectedModele('dialog-test');
         await closeWith(() => cancel.click());
-        assertEqual(deleted, false, 'Annuler la suppression doit conserver le repas type');
+        assertEqual(deleted, false, 'Annuler la suppression doit conserver le repas type calculé');
         app.deleteSelectedModele('dialog-test');
         assertEqual(confirm.textContent, 'Supprimer', 'La suppression doit afficher une action explicite');
         await closeWith(() => confirm.click());
@@ -397,9 +397,22 @@ async function runTests() {
       await app.loadCustomFoods();
       assertEqual(doc.getElementById('meal-mode-menu').hidden, false, 'Le menu de choix doit etre affiche par defaut');
       assertEqual(doc.getElementById('meal-manual').hidden, true, 'La saisie manuelle doit etre masquee au depart');
-      assertEqual(doc.querySelector('#meal-mode-menu button[onclick*="modele"]').textContent, 'Repas type', 'Le choix doit etre nomme repas type');
+      const bolusButton = doc.querySelector('#meal-mode-menu button[onclick*="startBolusOnly"]');
+      assertEqual(bolusButton.textContent, 'Bolus seul (Hyper)', 'Le choix rapide doit etre present');
+      bolusButton.click();
+      assertEqual(doc.getElementById('meal-bolus-only').hidden, false, 'Le choix rapide doit ouvrir le champ bolus seul');
+      assertEqual(doc.getElementById('meal-manual').hidden, true, 'Le mode bolus seul ne doit pas afficher les aliments');
+      doc.getElementById('bolus-only').value = '+2';
+      doc.getElementById('bolus-only').dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(doc.getElementById('bonus').value, '+2', 'Le champ rapide doit synchroniser le bolus');
+      assertEqual(app.collectData().repas, '', 'Le bolus seul ne doit pas enregistrer d’aliment');
+      assertEqual(app.collectData().total_insuline, 2, 'Le bolus seul doit devenir le total');
+      doc.querySelector('#meal-bolus-only .meal-mode-return').click();
+      doc.getElementById('bonus').value = '';
+      app.updateTotal();
+      assertEqual(doc.querySelector('#meal-mode-menu button[onclick*="modele"]').textContent, 'Repas type calculé', 'Le choix doit etre nomme repas type calculé');
       doc.querySelector('#meal-mode-menu button[onclick*="modele"]').click();
-      assertEqual(doc.getElementById('meal-preset-label').textContent, 'Choisir un repas type', 'La liste doit utiliser le nouveau nom');
+      assertEqual(doc.getElementById('meal-preset-label').textContent, 'Choisir un repas type calculé', 'La liste doit utiliser le nouveau nom');
       const select = doc.getElementById('meal-preset-select');
       select.value = 'midi';
       select.dispatchEvent(new app.Event('change', { bubbles: true }));
@@ -434,7 +447,7 @@ async function runTests() {
         appFrame.style.display = frameDisplay;
       }
       assertEqual(doc.getElementById('meal-manual').hidden, false, 'Le raccourci doit ouvrir directement le mode manuel');
-      assertEqual(doc.querySelector('#meal-list input[type="text"]').value, 'pates cuites', 'Le raccourci doit conserver le repas type');
+      assertEqual(doc.querySelector('#meal-list input[type="text"]').value, 'pates cuites', 'Le raccourci doit conserver le repas type calculé');
       assertEqual(doc.querySelector('#meal-list input[type="number"]').value, '160', 'Le raccourci doit conserver la quantite');
       assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '5', 'Le raccourci doit conserver la dose');
       assertEqual(doc.getElementById('bonus').value, '-2', 'Le raccourci doit conserver le bonus modifie');
@@ -499,8 +512,8 @@ async function runTests() {
       app.fetchModeles = async () => [];
       await app.retryMealPreset();
       assertEqual(doc.getElementById('meal-preset-retry').hidden, true, 'La relance reussie doit masquer le bouton');
-      if (!doc.getElementById('meal-preset-status').textContent.includes('Aucun repas type')) {
-        throw new Error('Une liste vide doit expliquer comment creer un repas type.');
+      if (!doc.getElementById('meal-preset-status').textContent.includes('Aucun repas type calculé')) {
+        throw new Error('Une liste vide doit expliquer comment creer un repas type calculé.');
       }
       app.fetchCustomFoods = async () => [];
       await app.loadCustomFoods();
@@ -512,7 +525,214 @@ async function runTests() {
       app.clearCustomFoods();
     });
 
-    await runCase('Modification des repas types sans modifier la saisie en cours', async () => {
+    await runCase('Création de repas préparé depuis le choix rapide', async () => {
+      resetApp(app);
+      let stored = [];
+      app.fetchCustomFoods = async () => stored.map(item => ({ ...item }));
+      app.persistCustomFood = async () => { throw new Error('test sauvegarde rapide'); };
+      await app.loadCustomFoods();
+      doc.getElementById('glycemie').value = '120';
+      app.goStep(3);
+      const currentName = doc.querySelector('#meal-list input[type="text"]');
+      currentName.value = 'repas actuel';
+      currentName.dispatchEvent(new app.Event('input', { bubbles: true }));
+      doc.getElementById('bonus').value = '+2';
+      app.updateTotal();
+      const originalEntry = app.collectData().repas;
+      app.setMealMode('custom');
+      const create = doc.getElementById('meal-custom-create');
+      assertEqual(create.hidden, false, 'La creation doit etre proposee quand la liste est vide');
+      assertEqual(create.disabled, false, 'La creation doit etre disponible apres chargement');
+      create.click();
+      const creator = doc.getElementById('meal-custom-creator');
+      assertEqual(creator.hidden, false, 'Le formulaire doit etre visible dans le choix rapide');
+      assertEqual(creator.contains(doc.getElementById('custom-food-form')), true, 'Le formulaire partage doit etre dans le choix rapide');
+      doc.getElementById('custom-food-name').value = 'plat du jour';
+      doc.getElementById('custom-food-portion').value = 'une assiette';
+      doc.getElementById('custom-food-dose').value = '4.5';
+      await app.saveCustomFood({ preventDefault() {} });
+      assertEqual(doc.getElementById('custom-food-status').textContent.includes('test sauvegarde rapide'), true, 'Une erreur doit etre visible dans le formulaire rapide');
+      assertEqual(doc.getElementById('custom-food-name').value, 'plat du jour', 'Une erreur doit conserver le formulaire');
+      app.persistCustomFood = async (id, data) => { stored.push({ id, ...data }); };
+      await app.saveCustomFood({ preventDefault() {} });
+      assertEqual(stored.length, 1, 'Le repas doit etre enregistre');
+      assertEqual(stored[0].portion, 'une assiette', 'La portion saisie doit etre enregistree');
+      assertEqual(stored[0].dose, 4.5, 'La dose saisie doit etre enregistree');
+      assertEqual(doc.getElementById('custom-food-status').textContent.includes('Sélectionnez-le'), true, 'La suite doit etre indiquee');
+      assertEqual(app.collectData().repas, originalEntry, 'La creation seule ne doit pas remplacer le repas courant');
+      assertEqual(app.collectData().bonus, '+2', 'La creation seule doit conserver le bolus');
+      const select = doc.getElementById('meal-preset-select');
+      assertEqual(Array.from(select.options).some(option => option.value === stored[0].id), true, 'Le nouveau repas doit etre selectionnable immediatement');
+      app.confirm = () => false;
+      select.value = stored[0].id;
+      select.dispatchEvent(new app.Event('change', { bubbles: true }));
+      assertEqual(app.collectData().repas, originalEntry, 'Refuser le remplacement doit conserver la saisie');
+      app.confirm = () => true;
+      select.value = stored[0].id;
+      select.dispatchEvent(new app.Event('change', { bubbles: true }));
+      assertEqual(app.collectData().repas, 'plat du jour [portion : une assiette]: 4.5U', 'Le repas cree doit pouvoir etre utilise');
+      doc.getElementById('custom-food-name').value = 'plat du soir';
+      doc.getElementById('custom-food-portion').value = 'un bol';
+      doc.getElementById('custom-food-dose').value = '3';
+      await app.saveCustomFood({ preventDefault() {} });
+      assertEqual(select.value, stored[0].id, 'Creer un autre repas doit conserver le choix precedent');
+      assertEqual(app.collectData().repas, 'plat du jour [portion : une assiette]: 4.5U', 'Creer un autre repas ne doit pas modifier la saisie');
+      doc.getElementById('custom-food-name').value = 'brouillon';
+      doc.getElementById('meal-custom-close').click();
+      assertEqual(doc.getElementById('custom-food-form-home').contains(doc.getElementById('custom-food-form')), true, 'Fermer doit rendre le formulaire au mode manuel');
+      create.click();
+      assertEqual(doc.getElementById('custom-food-name').value, 'brouillon', 'Fermer doit conserver un brouillon');
+      app.setMealMode('manual');
+      app.editCustomFood(stored[0].id);
+      doc.getElementById('custom-food-portion').value = 'portion modifiée';
+      app.setMealMode('custom');
+      app.confirm = () => false;
+      create.click();
+      assertEqual(creator.hidden, true, 'Refuser doit conserver la modification en cours');
+      assertEqual(doc.getElementById('custom-food-portion').value, 'portion modifiée', 'Refuser ne doit pas effacer les modifications');
+      app.confirm = () => true;
+      create.click();
+      assertEqual(creator.hidden, false, 'Confirmer doit ouvrir la creation');
+      assertEqual(doc.getElementById('custom-food-name').value, '', 'La creation ne doit pas modifier le repas precedent');
+      app.setMealMode('manual');
+      assertEqual(doc.getElementById('custom-food-form-home').contains(doc.getElementById('custom-food-form')), true, 'Le changement de mode doit rendre le formulaire au mode manuel');
+      app.clearCustomFoods();
+      resetApp(app);
+    });
+
+    await runCase('Modèles de resucrage et sélection sans calcul d’insuline', async () => {
+      resetApp(app);
+      let stored = [];
+      let updatedFields;
+      app.fetchResucrages = async () => stored.map(item => ({ ...item }));
+      app.saveResucrage = async data => {
+        stored.push({ id: 'hypo-1', ...data });
+        return { id: 'hypo-1' };
+      };
+      app.updateResucrage = async (id, data) => {
+        updatedFields = data;
+        stored = stored.map(item => item.id === id ? { ...item, ...data } : item);
+      };
+      app.deleteResucrage = async id => { stored = stored.filter(item => item.id !== id); };
+      await app.loadResucrages();
+      doc.getElementById('resucrage-name').value = 'Jus initial';
+      assertEqual(doc.getElementById('resucrage-portion'), null, 'La creation ne doit plus demander de portion');
+      await app.createResucrage({ preventDefault() {} });
+      assertEqual(stored[0].portion, undefined, 'Le nouveau modele ne doit pas enregistrer de portion');
+      doc.querySelector('#resucrage-items .modele-item-toggle').click();
+      assertEqual(doc.getElementById('resucrage-edit-portion'), null, 'La modification ne doit plus demander de portion');
+      doc.getElementById('resucrage-edit-name').value = 'Jus';
+      await app.editResucrage({ preventDefault() {} }, 'hypo-1');
+      assertEqual(stored[0].name, 'Jus', 'La modification doit etre enregistree');
+      stored.push({ id: 'hypo-2', name: 'Banane initiale', portion: 'une banane' });
+      await app.loadResucrages();
+      doc.querySelectorAll('#resucrage-items .modele-item-toggle')[1].click();
+      assertEqual(doc.getElementById('resucrage-edit-form').textContent.includes('une banane'), true, 'La portion historique doit rester visible');
+      doc.getElementById('resucrage-edit-name').value = 'Banane';
+      await app.editResucrage({ preventDefault() {} }, 'hypo-2');
+      assertEqual(stored[1].portion, 'une banane', 'Modifier un ancien modele doit conserver sa portion');
+      assertEqual(Object.keys(updatedFields).join(','), 'name', 'La mise a jour ne doit pas ecraser la portion historique');
+      await app.loadResucrages();
+
+      doc.querySelector('#meal-list input[type="text"]').value = 'pomme';
+      doc.querySelector('#meal-list input[type="text"]').dispatchEvent(new app.Event('input', { bubbles: true }));
+      doc.getElementById('bonus').value = '+2';
+      app.updateTotal();
+      app.setMealMode('resucrage');
+      const choice = id => doc.querySelector(`#resucrage-choices button[data-model-id="${id}"]`);
+      const selectedRows = () => doc.querySelectorAll('#resucrage-selected li');
+      assertEqual(choice('hypo-1').textContent, 'Jus', 'Un nouveau modele doit afficher seulement son nom');
+      assertEqual(choice('hypo-2').textContent, 'Banane · une banane', 'La portion historique doit rester visible');
+      app.confirm = () => false;
+      choice('hypo-1').click();
+      assertEqual(app.collectData().bonus, '+2', 'Annuler doit conserver le bolus');
+      assertEqual(selectedRows().length, 0, 'Annuler ne doit pas ajouter de resucrage');
+      app.confirm = () => true;
+      choice('hypo-1').click();
+      assertEqual(app.collectData().repas, 'Resucrage - Jus [portion : 1 unité]: 0U', 'Le resucrage et sa quantite doivent figurer dans le journal');
+      assertEqual(app.collectData().bonus, '', 'Le bolus precedent doit etre remplace');
+      assertEqual(app.collectData().total_insuline, 0, 'Le resucrage ne doit pas calculer de dose');
+      app.confirm = () => { throw new Error('Une nouvelle confirmation ne doit pas etre demandee'); };
+      choice('hypo-1').click();
+      choice('hypo-2').click();
+      assertEqual(selectedRows().length, 2, 'Plusieurs resucrages doivent pouvoir etre selectionnes');
+      assertEqual(selectedRows()[0].textContent.includes('Jus : 2'), true, 'Chaque clic doit ajouter une portion');
+      assertEqual(selectedRows()[1].textContent.includes('Banane : 1'), true, 'Le second modele doit commencer a une portion');
+      selectedRows()[0].querySelector('[data-action="plus"]').click();
+      selectedRows()[0].querySelector('[data-action="minus"]').click();
+      assertEqual(app.collectData().repas, 'Resucrage - Jus [portion : 2 unités]: 0U | Resucrage - Banane [portion : 1 × une banane]: 0U', 'Les quantites et les portions historiques doivent etre enregistrees');
+      selectedRows()[1].querySelector('[data-action="minus"]').click();
+      assertEqual(selectedRows().length, 1, 'Une quantite nulle doit retirer la ligne');
+      assertEqual(app.collectData().repas.includes('Banane'), false, 'La ligne retiree ne doit pas etre enregistree');
+      app.setMealMode('menu');
+      assertEqual(doc.getElementById('meal-current-summary').textContent.includes('2 unités'), true, 'Le menu doit conserver la quantite');
+      app.setMealMode('resucrage');
+      assertEqual(selectedRows()[0].textContent.includes('Jus : 2'), true, 'La quantite doit rester visible au retour');
+      assertEqual(app.collectData().total_insuline, 0, 'Plusieurs portions ne doivent pas calculer de dose');
+      selectedRows()[0].querySelector('[data-action="minus"]').click();
+      selectedRows()[0].querySelector('[data-action="minus"]').click();
+      assertEqual(selectedRows().length, 0, 'La derniere portion retiree doit effacer son compteur');
+      assertEqual(app.collectData().repas, '', 'Retirer toutes les portions ne doit laisser aucun repas');
+      choice('hypo-1').click();
+      choice('hypo-1').click();
+      const saveEntry = app.saveEntry;
+      let savedEntry;
+      try {
+        app.saveEntry = async data => { savedEntry = data; };
+        doc.getElementById('glycemie').value = '120';
+        await app.submitData();
+        assertEqual(savedEntry.repas, 'Resucrage - Jus [portion : 2 unités]: 0U', 'La quantite doit etre envoyee dans le journal');
+      } finally {
+        app.saveEntry = saveEntry;
+        app.clearRecentFoods();
+      }
+
+      app.setMealMode('manual');
+      const mealName = doc.querySelector('#meal-list input[type="text"]');
+      mealName.value = 'banane';
+      mealName.dispatchEvent(new app.Event('input', { bubbles: true }));
+      const mealGrams = doc.querySelector('#meal-list input[type="number"]');
+      mealGrams.value = '100';
+      mealGrams.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(app.collectData().total_insuline, 0, 'Modifier un resucrage ne doit pas declencher de calcul automatique');
+      app.setMealMode('resucrage');
+      assertEqual(selectedRows().length, 0, 'Une ligne modifiee manuellement ne doit pas garder un compteur obsolete');
+      app.confirm = () => false;
+      choice('hypo-1').click();
+      assertEqual(app.collectData().repas.includes('banane'), true, 'Refuser le remplacement doit conserver la modification manuelle');
+      app.confirm = () => true;
+      app.setMealMode('manual');
+      doc.querySelector('#resucrage-items .modele-item-toggle').click();
+      doc.getElementById('resucrage-edit-name').value = 'Jus modifié';
+      app.confirm = () => false;
+      doc.querySelector('#resucrage-items .modele-item-toggle').click();
+      assertEqual(doc.getElementById('resucrage-edit-name').value, 'Jus modifié', 'Refuser doit conserver le modele ouvert et ses modifications');
+      app.confirm = () => true;
+      doc.getElementById('resucrage-name').value = 'Autre';
+      await app.createResucrage({ preventDefault() {} });
+      assertEqual(stored.length, 2, 'Creer un modele ne doit pas effacer des modifications en cours');
+      assertEqual(doc.getElementById('resucrage-edit-name').value, 'Jus modifié', 'Les modifications doivent rester affichées');
+      app.updateResucrage = async () => { throw new Error('test echec'); };
+      await app.editResucrage({ preventDefault() {} }, 'hypo-1');
+      assertEqual(doc.getElementById('resucrage-edit-name').value, 'Jus modifié', 'Un echec doit conserver les modifications');
+      assertEqual(doc.getElementById('resucrage-status').textContent.includes('test echec'), true, 'Un echec doit etre signale');
+      app.confirm = () => false;
+      await app.removeResucrage('hypo-1');
+      assertEqual(stored.length, 2, 'Annuler doit conserver le modele');
+      app.confirm = () => true;
+      await app.removeResucrage('hypo-1');
+      assertEqual(stored.length, 1, 'Confirmer doit supprimer le modele');
+      assertEqual(app.collectData().total_insuline, 0, 'Supprimer le modele ne doit pas modifier la saisie');
+      app.fetchResucrages = async () => { throw Object.assign(new Error('test chargement'), { code: 'permission-denied' }); };
+      await app.loadResucrages();
+      assertEqual(doc.getElementById('resucrage-choice-status').textContent.includes('règles de sécurité'), true, 'Une erreur de permission doit expliquer quoi vérifier');
+      assertEqual(doc.getElementById('resucrage-retry').hidden, false, 'Une erreur de chargement doit proposer une nouvelle tentative');
+      assertEqual(doc.getElementById('resucrage-choice-retry').hidden, false, 'La nouvelle tentative doit aussi etre accessible depuis le choix rapide');
+      app.clearResucrages();
+      resetApp(app);
+    });
+
+    await runCase('Modification des repas types calculés sans modifier la saisie en cours', async () => {
       resetApp(app);
       let stored = [
         { id: 'midi', nom: 'Midi', repas: [{ name: 'sushi', portion: '8 pièces', grammes: '', insulin: '4.5' }, { name: 'pomme', grammes: '100', insulin: '2' }], bonus: '+1' },
@@ -544,11 +764,11 @@ async function runTests() {
       assertEqual(doc.getElementById('modele-editor').parentElement.querySelector('[data-modele-id="midi"]') !== null, true, 'Le formulaire doit etre dans le repas deplie');
       assertEqual(doc.querySelector('#modele-items button[aria-label="Utiliser Midi"]'), null, 'Les autres actions du repas doivent etre masquees pendant la modification');
       assertEqual(doc.querySelectorAll('#modele-editor-meals .meal-item').length, 2, 'Le formulaire doit charger tous les aliments');
-      assertEqual(doc.getElementById('modele-editor-bonus').value, '+1', 'Le bonus du repas type doit etre charge');
+      assertEqual(doc.getElementById('modele-editor-bonus').value, '+1', 'Le bonus du repas type calculé doit etre charge');
       assertEqual(doc.querySelector('#meal-list input[type="text"]').value, 'repas en cours', 'Modifier ne doit pas remplacer la saisie courante');
       assertEqual(doc.getElementById('bonus').value, '+3', 'Modifier ne doit pas remplacer son bonus');
       const modelName = doc.getElementById('modele-name');
-      assertEqual(modelName.disabled, false, 'Le nom du repas type doit etre modifiable');
+      assertEqual(modelName.disabled, false, 'Le nom du repas type calculé doit etre modifiable');
       modelName.value = '   ';
       modelName.dispatchEvent(new app.Event('input', { bubbles: true }));
       app.confirm = () => false;
@@ -563,7 +783,7 @@ async function runTests() {
       app.cancelModeleEditor();
       assertEqual(doc.getElementById('modele-editor').hidden, false, 'Modifier seulement le nom doit proteger contre une annulation involontaire');
       await app.saveModeleEdits({ preventDefault() {} });
-      assertEqual(doc.getElementById('modele-editor-status').textContent.includes('nom du repas type'), true, 'Un nom vide doit etre refuse');
+      assertEqual(doc.getElementById('modele-editor-status').textContent.includes('nom du repas type calculé'), true, 'Un nom vide doit etre refuse');
       assertEqual(stored[0].nom, 'Midi', 'Un nom invalide ne doit pas etre enregistre');
       app.confirm = () => true;
       doc.querySelector('#modele-items [data-modele-id="soir"]').click();
@@ -619,7 +839,7 @@ async function runTests() {
       doc.getElementById('modele-form').requestSubmit();
       await new Promise(resolve => setTimeout(resolve, 0));
       assertEqual(stored[0].nom, 'Midi spécial', 'Le nom modifie doit etre enregistre sans espaces superflus');
-      assertEqual(stored[0].id, 'midi', 'Renommer doit conserver le meme repas type');
+      assertEqual(stored[0].id, 'midi', 'Renommer doit conserver le meme repas type calculé');
       assertEqual(stored[0].repas[0].insulin, '6', 'La dose modifiee doit etre enregistree');
       assertEqual(stored[0].repas[0].portion, '10 pièces', 'La portion modifiee doit etre enregistree');
       assertEqual(stored[0].repas[1].name, 'pomme', 'Les autres aliments doivent etre conserves');
@@ -633,13 +853,13 @@ async function runTests() {
       assertEqual(doc.querySelector('#meal-list input[type="text"]').value, 'repas en cours', 'Refuser le remplacement doit conserver la saisie');
       app.confirm = () => true;
       doc.querySelector('#modele-items button[aria-label="Utiliser Midi spécial"]').click();
-      assertEqual(doc.querySelectorAll('#meal-list .meal-item').length, 3, 'Utiliser doit charger le repas type enregistre');
+      assertEqual(doc.querySelectorAll('#meal-list .meal-item').length, 3, 'Utiliser doit charger le repas type calculé enregistre');
       assertEqual(doc.getElementById('bonus').value, '-1', 'Utiliser doit charger le bonus enregistre');
       app.editModele('midi');
       assertEqual(doc.getElementById('modele-name').value, 'Midi spécial', 'Le nouveau nom doit etre retrouve apres rechargement');
       await app.deleteSelectedModele('midi');
-      assertEqual(stored.length, 1, 'La suppression doit retirer uniquement le repas type choisi');
-      assertEqual(doc.getElementById('modele-editor').hidden, true, 'Supprimer le repas type doit fermer son formulaire');
+      assertEqual(stored.length, 1, 'La suppression doit retirer uniquement le repas type calculé choisi');
+      assertEqual(doc.getElementById('modele-editor').hidden, true, 'Supprimer le repas type calculé doit fermer son formulaire');
       assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '6', 'La suppression ne doit pas effacer le repas en cours');
       manager.open = false;
       resetApp(app);
@@ -675,7 +895,7 @@ async function runTests() {
       search.dispatchEvent(new app.Event('input', { bubbles: true }));
     });
 
-    await runCase('Recherche et utilisation des repas types', async () => {
+    await runCase('Recherche et utilisation des repas types calculés', async () => {
       resetApp(app);
       let stored = [
         { id: 'midi', nom: 'Déjeuner pomme', repas: [{ name: 'pomme', grammes: '100', insulin: '2', portion: 'une pomme' }], bonus: '+1' },
@@ -688,16 +908,16 @@ async function runTests() {
       search.dispatchEvent(new app.Event('input', { bubbles: true }));
       await app.refreshModeles();
       const results = () => Array.from(doc.querySelectorAll('#quick-food-list .quick-modele-btn'));
-      assertEqual(results().length, 3, 'Les repas types doivent apparaitre sans etre confondus avec les aliments');
+      assertEqual(results().length, 3, 'Les repas types calculés doivent apparaitre sans etre confondus avec les aliments');
       assertEqual(doc.querySelector('#quick-food-list .quick-food-btn:not(.quick-modele-btn)').textContent.includes('pomme'), true, 'Les aliments doivent rester accessibles');
-      assertEqual(results()[0].textContent, 'Repas type : Déjeuner pomme', 'Le type doit etre visible dans le resultat');
+      assertEqual(results()[0].textContent, 'Repas type calculé : Déjeuner pomme', 'Le type doit etre visible dans le resultat');
 
       results()[2].click();
-      assertEqual(doc.getElementById('quick-modele-status').textContent.includes('invalides'), true, 'Un repas type invalide doit etre signale pres de la recherche');
+      assertEqual(doc.getElementById('quick-modele-status').textContent.includes('invalides'), true, 'Un repas type calculé invalide doit etre signale pres de la recherche');
       results()[0].click();
       assertEqual(doc.querySelector('#meal-list input[type="text"]').value, 'pomme', 'La selection doit charger les aliments');
       assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '2', 'La dose enregistree doit etre conservee');
-      assertEqual(doc.getElementById('bonus').value, '+1', 'Le bonus du repas type doit etre charge');
+      assertEqual(doc.getElementById('bonus').value, '+1', 'Le bonus du repas type calculé doit etre charge');
       assertEqual(app.collectData().repas.includes('[portion : une pomme]'), true, 'La portion enregistree doit etre conservee');
       const grams = doc.querySelector('#meal-list input[type="number"]');
       grams.value = '300';
@@ -729,13 +949,13 @@ async function runTests() {
       let resolveFetch;
       app.fetchModeles = () => new Promise(resolve => { resolveFetch = resolve; });
       const pending = app.refreshModeles();
-      assertEqual(doc.getElementById('quick-modele-status').textContent.includes('Chargement'), true, 'La recherche doit indiquer le chargement des repas types');
+      assertEqual(doc.getElementById('quick-modele-status').textContent.includes('Chargement'), true, 'La recherche doit indiquer le chargement des repas types calculés');
       assertEqual(results().length, 0, 'Aucun ancien repas ne doit etre selectionnable pendant le chargement');
       resolveFetch(stored);
       await pending;
-      app.fetchModeles = async () => { throw new Error('test recherche repas types'); };
+      app.fetchModeles = async () => { throw new Error('test recherche repas types calculés'); };
       try { await app.refreshModeles(); } catch (error) {
-        assertEqual(error.message, 'test recherche repas types', 'L’erreur de chargement doit remonter');
+        assertEqual(error.message, 'test recherche repas types calculés', 'L’erreur de chargement doit remonter');
       }
       assertEqual(doc.getElementById('quick-modele-status').textContent.includes('Impossible'), true, 'Une erreur doit etre visible pres de la recherche');
       assertEqual(doc.getElementById('quick-modele-retry').hidden, false, 'La recherche doit proposer de reessayer');
@@ -746,7 +966,7 @@ async function runTests() {
       assertEqual(doc.getElementById('quick-modele-retry').hidden, true, 'Reessayer doit masquer le bouton apres succes');
       search.value = '';
       search.dispatchEvent(new app.Event('input', { bubbles: true }));
-      assertEqual(results().length, 0, 'Les repas types ne doivent pas encombrer les suggestions sans recherche');
+      assertEqual(results().length, 0, 'Les repas types calculés ne doivent pas encombrer les suggestions sans recherche');
       resetApp(app);
     });
 
@@ -849,7 +1069,7 @@ async function runTests() {
         await app.submitData();
         await app.saveAsModele();
         assertEqual(savedEntry, false, 'Une portion invalide ne doit pas etre enregistree dans le journal');
-        assertEqual(prompted, false, 'Une portion invalide ne doit pas etre enregistree comme repas type');
+        assertEqual(prompted, false, 'Une portion invalide ne doit pas etre enregistree comme repas type calculé');
       } finally {
         app.saveEntry = originalSaveEntry;
         app.prompt = originalPrompt;
@@ -897,7 +1117,7 @@ async function runTests() {
       await app.saveAsModele();
       app.useModele('sushi-model');
       assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '4.5', 'Le modele doit conserver la dose choisie');
-      assertEqual(doc.querySelector('#meal-list input[id^="meal-portion-"]').value, 'une boîte de 8 pièces', 'Un repas type doit rendre sa portion editable');
+      assertEqual(doc.querySelector('#meal-list input[id^="meal-portion-"]').value, 'une boîte de 8 pièces', 'Un repas type calculé doit rendre sa portion editable');
       if (!app.collectData().repas.includes('[portion : une boîte de 8 pièces]')) {
         throw new Error('Le modele doit conserver la portion associee a la dose.');
       }
@@ -987,7 +1207,7 @@ async function runTests() {
       assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '3', 'Modifier la quantite d’un modele doit actualiser l’estimation');
     });
 
-    await runCase('Calcul des glucides, bonus et total', () => {
+    await runCase('Calcul des glucides, bolus et total', () => {
       resetApp(app);
       doc.getElementById('glycemie').value = '120';
       assertEqual(doc.getElementById('insulin-ratio').textContent, '8 g/U', 'Le ratio utilise doit etre visible');
@@ -1371,7 +1591,7 @@ async function runTests() {
         assertEqual(preparedButton.scrollWidth <= preparedButton.clientWidth, true, 'Le nom du choix doit tenir sur petit ecran');
         assertEqual(doc.querySelector('label[for="custom-food-dose"]').textContent.includes('estimée'), true, 'La dose doit etre presentee comme une estimation');
         app.setMealMode('manual');
-        for (const [selector, label] of [['#modele-manager summary', 'Gérer les repas types'], ['#custom-food-manager summary', 'Gérer les repas avec dose à estimer']]) {
+        for (const [selector, label] of [['#modele-manager summary', 'Gérer les repas types calculés'], ['#custom-food-manager summary', 'Gérer les repas avec dose à estimer']]) {
           const summary = doc.querySelector(selector);
           assertEqual(summary.textContent, label, 'La gestion doit etre clairement indiquee');
           assertEqual(summary.scrollWidth <= summary.clientWidth, true, 'Le libelle de gestion doit rester lisible sur mobile');

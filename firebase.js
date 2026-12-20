@@ -36,6 +36,14 @@ function customFoodsCollection() {
 window.fetchCustomFoods = async () => (await getDocs(customFoodsCollection())).docs.map(d => ({ id: d.id, ...d.data() }));
 window.persistCustomFood = (id, data) => setDoc(doc(customFoodsCollection(), id), data);
 window.removeCustomFood = id => deleteDoc(doc(customFoodsCollection(), id));
+function resucragesCollection() {
+  if (!auth.currentUser) throw new Error('Connectez-vous pour gérer vos modèles de resucrage.');
+  return collection(db, 'users', auth.currentUser.uid, 'resucrages');
+}
+window.fetchResucrages = async () => (await getDocs(resucragesCollection())).docs.map(d => ({ ...d.data(), id: d.id }));
+window.saveResucrage = data => addDoc(resucragesCollection(), data);
+window.updateResucrage = (id, data) => updateDoc(doc(resucragesCollection(), id), data);
+window.deleteResucrage = id => deleteDoc(doc(resucragesCollection(), id));
 
 document.getElementById('login-btn').onclick = () =>
   signInWithPopup(auth, new GoogleAuthProvider()).catch(e => showNotice('Connexion impossible : ' + e.message, 'Connexion impossible'));
@@ -45,8 +53,10 @@ onAuthStateChanged(auth, user => {
     refreshModeles().catch(error => console.error('Chargement des modèles impossible :', error));
     loadRecentFoods();
     loadCustomFoods();
+    loadResucrages();
   } else {
     clearRecentFoods();
     clearCustomFoods();
+    clearResucrages();
   }
 });
