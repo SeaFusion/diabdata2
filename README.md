@@ -15,14 +15,16 @@ remplace le repas en cours après confirmation. « Modifier ce repas » ouvre
 directement « Manuel » avec la saisie en cours, sans modifier le repas enregistré.
 Le choix « Bolus seul (Hyper) » ouvre directement un champ dédié pour saisir une dose
 sans repas ni aliment, puis revient au menu avec le total à jour.
+Le bouton « Gérer », accessible dans tous les modes de l’étape 3, ouvre la
+gestion des repas types calculés, resucrages et repas préparés avec dose à
+estimer. Revenir à la saisie conserve le mode et les informations en cours.
 « Resucrage (Hypo) » permet d’ajouter des modèles composés d’un nom précisant
 l’unité, par exemple « Verre de jus ». Chaque clic ajoute une unité ; les boutons + et − permettent
 de modifier la quantité, et zéro retire l’élément. Le premier choix remplace
 une autre saisie en cours après confirmation, sans calcul automatique d’insuline.
-Les modèles se créent, se modifient et se suppriment dans « Manuel », sous
+Les modèles de resucrage se créent, se modifient et se suppriment sous
 « Gérer resucrage ». Les portions des anciens modèles restent conservées et affichées.
-« Manuel » donne accès à la saisie
-et à la gestion des repas types calculés et repas préparés ; « Retour au choix » conserve la saisie.
+« Manuel » donne accès à la saisie ; « Retour au choix » conserve la saisie.
 
 En mode manuel, recherchez ou choisissez un aliment, puis
 indiquez sa quantité. Les suggestions récentes proviennent du journal existant ;
@@ -32,7 +34,7 @@ modèles déjà enregistrés restent disponibles comme repas types calculés.
 La recherche trouve également les repas types calculés par leur nom : les sélectionner
 charge leur version enregistrée, après confirmation si la saisie contient déjà
 un repas ou un bolus / malus.
-Dans « Composer rapidement », ouvrez « Gérer les repas types calculés », dépliez un repas
+Dans « Gérer », ouvrez « Gérer les repas types calculés », dépliez un repas
 puis choisissez « Modifier » pour ajuster le nom, les aliments et le bolus / malus
 dans son formulaire. Un seul repas est déplié à la fois ; une confirmation est
 demandée avant d'abandonner des modifications. La saisie en cours n'est pas modifiée.
@@ -51,9 +53,10 @@ la page de choix, puis sélectionnez le repas créé dans la liste ; la créatio
 ne remplace pas la saisie en cours. La dose est réutilisée telle quelle :
 elle ne varie pas avec le poids. Vérifier la portion et la dose à chaque
 utilisation ; la portion et la dose restent modifiables dans « Manuel » pour le
-repas en cours, sans modifier le repas enregistré ni recalculer la dose. Les repas enregistrés
-peuvent aussi y être modifiés ou supprimés dans « Gérer les repas avec dose à
-estimer ». Les anciens aliments personnalisés restent disponibles sous ce nouveau nom.
+repas en cours, sans modifier le repas enregistré ni recalculer la dose. Les
+repas enregistrés peuvent être modifiés ou supprimés dans « Gérer », sous
+« Gérer les repas avec dose à estimer ». Les anciens aliments personnalisés
+restent disponibles sous ce nouveau nom.
 
 Les règles Firestore doivent limiter l'accès à
 `users/{uid}/alimentsPersonnalises` et `users/{uid}/resucrages` à l'utilisateur authentifié correspondant.

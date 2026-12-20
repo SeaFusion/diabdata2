@@ -118,6 +118,28 @@ async function runTests() {
       assertEqual(doc.querySelectorAll('#meal-list .meal-item').length, 1, 'Une ligne de repas doit etre presente');
       assertEqual(doc.querySelectorAll('#step-1 #date, #step-1 #time, #step-1 #glycemie').length, 3, 'La date, l’heure et la glycemie doivent etre dans la premiere etape');
       assertEqual(doc.getElementById('glycemie').required, true, 'La glycemie doit etre obligatoire');
+    });
+
+    await runCase('Gestion accessible sans perdre le mode ni la saisie en cours', () => {
+      resetApp(app);
+      app.setMealMode('manual');
+      const foodName = doc.querySelector('#meal-list input[type="text"]');
+      foodName.value = 'repas en cours';
+      foodName.dispatchEvent(new app.Event('input', { bubbles: true }));
+      app.openMealManagement();
+      assertEqual(doc.getElementById('meal-entry-content').hidden, true, 'La saisie doit etre masquee pendant la gestion');
+      assertEqual(doc.getElementById('meal-management-view').hidden, false, 'La gestion doit etre accessible depuis le mode manuel');
+      assertEqual(doc.getElementById('modele-manager').closest('#meal-management-view') !== null, true, 'Les gestionnaires doivent etre regroupes dans la vue de gestion');
+      app.closeMealManagement();
+      assertEqual(doc.getElementById('meal-entry-content').hidden, false, 'Le retour doit restaurer la saisie');
+      assertEqual(doc.getElementById('meal-management-view').hidden, true, 'Le retour doit refermer la gestion');
+      assertEqual(doc.getElementById('meal-manual').hidden, false, 'Le retour doit conserver le mode manuel');
+      assertEqual(doc.querySelector('#meal-list input[type="text"]').value, 'repas en cours', 'Le retour ne doit pas effacer le repas en cours');
+      app.setMealMode('bolus');
+      app.openMealManagement();
+      app.closeMealManagement();
+      assertEqual(doc.getElementById('meal-bolus-only').hidden, false, 'La gestion doit aussi etre accessible depuis le mode bolus');
+      resetApp(app);
       assertEqual(doc.querySelectorAll('#step-1 .step-back-btn').length, 0, 'La premiere etape ne doit pas proposer un retour inutile');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(doc.getElementById('date').value)) {
         throw new Error('La date initiale est invalide.');
@@ -743,8 +765,10 @@ async function runTests() {
       app.deleteModele = async id => { stored = stored.filter(item => item.id !== id); };
       await app.refreshModeles();
       app.setMealMode('manual');
+      app.openMealManagement();
       const manager = doc.getElementById('modele-manager');
-      assertEqual(manager.closest('.quick-foods') !== null, true, 'La gestion doit etre dans Composer rapidement');
+      assertEqual(manager.closest('#meal-management-view') !== null, true, 'La gestion doit etre dans la vue de gestion dediee');
+      assertEqual(manager.closest('.quick-foods'), null, 'La gestion ne doit plus etre cachee dans Composer rapidement');
       assertEqual(manager.open, false, 'La liste doit etre repliee par defaut');
       manager.open = true;
       assertEqual(doc.querySelectorAll('#modele-items [aria-expanded="true"]').length, 0, 'Les repas doivent etre replies au depart');
@@ -1591,6 +1615,10 @@ async function runTests() {
         assertEqual(preparedButton.scrollWidth <= preparedButton.clientWidth, true, 'Le nom du choix doit tenir sur petit ecran');
         assertEqual(doc.querySelector('label[for="custom-food-dose"]').textContent.includes('estimée'), true, 'La dose doit etre presentee comme une estimation');
         app.setMealMode('manual');
+        const manageButton = doc.getElementById('meal-management-button');
+        assertEqual(manageButton.getBoundingClientRect().height >= 44, true, 'Le bouton de gestion doit etre facile a toucher');
+        app.openMealManagement();
+        assertEqual(doc.getElementById('meal-management-back').getBoundingClientRect().height >= 44, true, 'Le retour de la gestion doit etre facile a toucher');
         for (const [selector, label] of [['#modele-manager summary', 'Gérer les repas types calculés'], ['#custom-food-manager summary', 'Gérer les repas avec dose à estimer']]) {
           const summary = doc.querySelector(selector);
           assertEqual(summary.textContent, label, 'La gestion doit etre clairement indiquee');
@@ -1613,6 +1641,7 @@ async function runTests() {
         assertEqual(editor.hidden, false, 'Le formulaire doit etre visible dans la gestion');
         assertEqual(editor.scrollWidth <= editor.clientWidth, true, 'Le formulaire ne doit pas deborder sur mobile');
       } finally {
+        app.closeMealManagement(false);
         app.setMealMode('menu');
         manager.open = managerOpen;
         step.style.cssText = stepStyle;

@@ -24,6 +24,7 @@
   <symbol id="icon-syringe" viewBox="0 0 24 24"><path d="M14 4l6 6M16 3l5 5M5 19l9-9M10 7l7 7-6 6-7-7zM3 21l3-3M11 12l2 2M8 15l2 2"/></symbol>
   <symbol id="icon-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-6 4 12 3-6h4"/></symbol>
   <symbol id="icon-note" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></symbol>
+  <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2z"/></symbol>
 </svg>
 <dialog id="app-dialog" class="app-dialog" aria-labelledby="app-dialog-title" aria-describedby="app-dialog-message">
   <form method="dialog" class="app-dialog-content">
@@ -127,8 +128,12 @@
 
     <!-- Étape 3 : Repas & insuline rapide -->
     <div class="step-panel" id="step-3">
+      <div id="meal-entry-content">
       <div class="card">
-        <div class="card-title"><span class="dot"></span> Repas & insuline rapide</div>
+        <div class="meal-section-heading">
+          <div class="card-title"><span class="dot"></span> Repas & insuline rapide</div>
+          <button type="button" class="meal-management-button" id="meal-management-button" onclick="openMealManagement()" aria-label="Gérer les repas et modèles" title="Gérer les repas et modèles"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg> Gérer</button>
+        </div>
         <div id="meal-mode-menu">
           <p class="meal-mode-intro">Comment souhaitez-vous renseigner le repas ?</p>
           <div class="meal-mode-options">
@@ -205,6 +210,35 @@
           <p id="quick-modele-status" class="hint" role="status"></p>
           <button type="button" class="modele-btn" id="quick-modele-retry" onclick="retryModeles()" hidden>Réessayer les repas types calculés</button>
           <p id="quick-food-status" class="hint" role="status"></p>
+        </div>
+        <div class="meal-header" id="meal-list-heading" tabindex="-1" aria-label="Aliments du repas en cours"><span>Aliment</span><span></span></div>
+        <div id="meal-list"></div>
+        <button class="add-meal-btn" onclick="addMeal()">+ Ajouter un aliment</button>
+        <button class="add-meal-btn" id="modele-save-new" onclick="saveAsModele()"><svg class="icon" aria-hidden="true"><use href="#icon-save"></use></svg> Enregistrer comme nouveau repas type calculé</button>
+        <div class="sep"></div>
+        <div class="row">
+          <div class="field">
+            <label for="bonus">Bolus / Malus insuline</label>
+            <input type="text" id="bonus" placeholder="ex : +6 ou -3" oninput="updateTotal()">
+          </div>
+          <div></div>
+        </div>
+        <div class="total-row">
+          <span class="total-label"><svg class="icon" aria-hidden="true"><use href="#icon-syringe"></use></svg> Total insuline rapide</span>
+          <span class="total-val" id="total-insulin">0 U</span>
+        </div>
+        </div>
+      </div>
+      <div class="step-nav">
+        <button class="step-back-btn" onclick="goStep(2)">← Retour</button>
+        <button class="step-next-btn" onclick="goStep(4)">Suivant →</button>
+      </div>
+      </div>
+      <div id="meal-management-view" hidden>
+        <div class="card">
+          <button type="button" class="meal-mode-return" id="meal-management-back" onclick="closeMealManagement()">← Retour à la saisie</button>
+          <div class="card-title"><span class="dot"></span> Gérer les repas et modèles</div>
+          <p class="hint">Modifier un modèle ne change pas la saisie en cours. « Utiliser » un repas type la remplace, après confirmation si nécessaire.</p>
           <details class="custom-food-manager" id="modele-manager">
             <summary>Gérer les repas types calculés</summary>
             <p class="hint">Ouvrez un repas pour le modifier ou utiliser sa version enregistrée dans la saisie en cours.</p>
@@ -264,27 +298,6 @@
           <div id="custom-food-status-home"><p id="custom-food-status" class="hint" role="status"></p></div>
           <button type="button" class="modele-btn" id="custom-food-retry" onclick="loadCustomFoods()" hidden>Réessayer le chargement</button>
         </div>
-        <div class="meal-header" id="meal-list-heading" tabindex="-1" aria-label="Aliments du repas en cours"><span>Aliment</span><span></span></div>
-        <div id="meal-list"></div>
-        <button class="add-meal-btn" onclick="addMeal()">+ Ajouter un aliment</button>
-        <button class="add-meal-btn" id="modele-save-new" onclick="saveAsModele()"><svg class="icon" aria-hidden="true"><use href="#icon-save"></use></svg> Enregistrer comme nouveau repas type calculé</button>
-        <div class="sep"></div>
-        <div class="row">
-          <div class="field">
-            <label for="bonus">Bolus / Malus insuline</label>
-            <input type="text" id="bonus" placeholder="ex : +6 ou -3" oninput="updateTotal()">
-          </div>
-          <div></div>
-        </div>
-        <div class="total-row">
-          <span class="total-label"><svg class="icon" aria-hidden="true"><use href="#icon-syringe"></use></svg> Total insuline rapide</span>
-          <span class="total-val" id="total-insulin">0 U</span>
-        </div>
-        </div>
-      </div>
-      <div class="step-nav">
-        <button class="step-back-btn" onclick="goStep(2)">← Retour</button>
-        <button class="step-next-btn" onclick="goStep(4)">Suivant →</button>
       </div>
     </div>
 

@@ -494,7 +494,7 @@ function renderResucrageChoices(){
   });
   document.getElementById('resucrage-choice-status').textContent=!resucragesReady
     ? document.getElementById('resucrage-status').textContent||'Modèles de resucrage non chargés.'
-    : !resucrages.length?'Aucun modèle. Créez-en un dans « Manuel ».':'';
+    : !resucrages.length?'Aucun modèle. Créez-en un dans « Gérer ».':'';
   renderResucrageSelected();
 }
 
@@ -1168,6 +1168,19 @@ function renderMealPresetSummary(){
     : '';
 }
 
+function openMealManagement(){
+  document.getElementById('meal-entry-content').hidden=true;
+  document.getElementById('meal-management-view').hidden=false;
+  document.getElementById('meal-management-back').focus();
+}
+
+function closeMealManagement(restoreFocus=true){
+  if(document.getElementById('meal-management-view').hidden)return;
+  document.getElementById('meal-management-view').hidden=true;
+  document.getElementById('meal-entry-content').hidden=false;
+  if(restoreFocus)document.getElementById('meal-management-button').focus();
+}
+
 function setMealMode(mode){
   if(mode!=='custom')closeCustomFoodCreator(false);
   mealMode=mode;
@@ -1243,7 +1256,7 @@ function renderMealPresetChoices(preserveSelection=false){
   select.value=mealPresetPrevious;
   status.textContent=failed?'Chargement impossible. Réessayez.'
     : !ready?'Chargement en cours…'
-    : !items.length?(isModel?'Aucun repas type calculé enregistré. Créez-en un dans « Manuel ».':'Aucun repas préparé enregistré. Utilisez « Créer un repas préparé ».')
+    : !items.length?(isModel?'Aucun repas type calculé enregistré. Créez-en un dans « Gérer ».':'Aucun repas préparé enregistré. Utilisez « Créer un repas préparé ».')
     : '';
   retry.hidden=!failed;
 }
@@ -1583,6 +1596,7 @@ function showStatus(type,msg){const el=document.getElementById('status-msg');el.
 
 function resetForm(){
   return confirmAction('Toutes les informations saisies dans le formulaire seront effacées.',()=>{
+    closeMealManagement(false);
     meals=[];selectedTrend='';slowEnabled=false;
     resetModeleEditor();
     expandedModeleId=null;
