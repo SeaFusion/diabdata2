@@ -2033,6 +2033,34 @@ async function runTests() {
       }
     });
 
+    await runCase('Notes et activites du bilan affichees comme texte', async () => {
+      const fetchEntries = app.fetchEntries;
+      const periodSelect = doc.getElementById('report-period');
+      const previousPeriod = periodSelect.value;
+      const activite = 'Marche <b>rapide</b> & "vélo"';
+      const notes = 'Note </div><img><b>non HTML</b> & texte\nà conserver';
+      try {
+        periodSelect.value = '7';
+        app.fetchEntries = async () => [
+          { id: 'text', date: dateKeyDaysAgo(app, 0), heure: '09:00', glycemie: 120, activite, notes },
+          { id: 'empty', date: dateKeyDaysAgo(app, 0), heure: '10:00', glycemie: 125 }
+        ];
+        await app.loadReport();
+        const [entry, empty] = doc.querySelectorAll('#entries-list > div');
+        const activityElement = entry.querySelector('.report-entry-activity');
+        const noteElement = entry.querySelector('.report-entry-note');
+        assertEqual(activityElement.textContent, ' ' + activite, 'L’activite doit etre conservee exactement comme du texte');
+        assertEqual(noteElement.textContent, ' ' + notes, 'La note doit etre conservee exactement comme du texte');
+        assertEqual(entry.querySelectorAll('b, img').length, 0, 'Le contenu saisi ne doit pas creer d’elements HTML');
+        assertEqual(activityElement.querySelector('use').getAttribute('href'), '#icon-activity', 'L’icone de l’activite doit rester presente');
+        assertEqual(noteElement.querySelector('use').getAttribute('href'), '#icon-note', 'L’icone de la note doit rester presente');
+        assertEqual(empty.querySelector('.report-entry-activity, .report-entry-note'), null, 'Les champs absents ne doivent pas creer de blocs');
+      } finally {
+        app.fetchEntries = fetchEntries;
+        periodSelect.value = previousPeriod;
+      }
+    });
+
     await runCase('Chargement du bilan et navigation par jour', async () => {
       app.fetchEntries = async () => [];
       await app.loadReport();

@@ -109,6 +109,8 @@ accès aux données d'un autre utilisateur.
 
 Dans « Bilan », choisissez une période puis utilisez « Exporter PDF ». Le PDF
 contient toutes les entrées de la période, pas seulement la journée affichée.
+Dans le bilan, les notes et activités sont affichées comme du texte, y compris
+lorsqu'elles contiennent des caractères HTML.
 Chaque journée tient sur une même page lorsque sa longueur le permet ; une
 journée plus longue se poursuit sur les pages suivantes. Ses entrées sont
 également regroupées quand elles tiennent sur une page.

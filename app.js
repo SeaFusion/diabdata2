@@ -2211,9 +2211,11 @@ function renderReportDay(){
         ${lentStr?`<span style="margin-left:auto;font-size:13px;line-height:1.5;color:var(--purple);white-space:nowrap">${reportIcon('moon')} ${lentStr}&#8239;Toujeo</span>`:''}
       </div>
       ${renderMealBlock(r.repas,r.bonus,r.insulineSource)}
-      ${r.activite?`<div style="font-size:12px;color:var(--muted);margin-bottom:.25rem">${reportIcon('activity')} ${r.activite}</div>`:''}
-      ${r.notes?`<div class="report-entry-note">${reportIcon('note')} ${r.notes}</div>`:''}
+      ${r.activite?`<div class="report-entry-activity" style="font-size:12px;color:var(--muted);margin-bottom:.25rem">${reportIcon('activity')}</div>`:''}
+      ${r.notes?`<div class="report-entry-note">${reportIcon('note')}</div>`:''}
     `;
+    if(r.activite)div.querySelector('.report-entry-activity').append(' ',r.activite);
+    if(r.notes)div.querySelector('.report-entry-note').append(' ',r.notes);
     const deleteEntryBtn=div.querySelector('.entry-delete-btn');
     const entryDeleteLabel=`Supprimer l’entrée du ${humanDateLabel(r.dateKey)} à ${r.heure||'heure inconnue'}`;
     deleteEntryBtn.setAttribute('aria-label',entryDeleteLabel);
