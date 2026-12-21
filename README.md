@@ -25,8 +25,8 @@ uniquement avec les boutons + et −, par pas de 1 U et sans descendre sous 0.
 Vérifiez la dose avant l’enregistrement. Revenir au menu conserve la saisie ;
 choisir à nouveau « Bolus seul » remplace la saisie en cours après confirmation
 et réinitialise le compteur à 0 U.
-Le bouton « Gérer », dans l’en-tête de toutes les étapes et du bilan, ouvre la
-gestion des repas types calculés, resucrages et repas préparés avec dose à
+Le bouton à roue dentée « Gérer », dans l’en-tête de toutes les étapes et du bilan,
+ouvre la gestion des repas types calculés, resucrages et repas préparés avec dose à
 estimer. Une indication à l’étape 3 rappelle où trouver ce bouton. Les modèles
 de repas types calculés et de resucrage y sont classés par ordre alphabétique.
 Le retour conserve l’écran et les informations en cours.

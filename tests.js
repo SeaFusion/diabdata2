@@ -151,9 +151,11 @@ async function runTests() {
       const frameStyle = appFrame.style.cssText;
       const button = doc.getElementById('meal-management-button');
       const back = doc.getElementById('meal-management-back');
-      assertEqual(button.textContent.trim(), 'Gérer', 'Le bouton global doit afficher son libelle');
+      assertEqual(button.textContent.trim(), '', 'Le bouton global doit rester compact sans texte visible');
+      assertEqual(button.getAttribute('aria-label'), 'Gérer', 'Le bouton global doit conserver un libelle accessible');
       assertEqual(button.querySelector('use').getAttribute('href'), '#icon-settings', 'Le bouton global doit conserver son icone');
-      assertEqual(doc.querySelector('#step-3 .meal-management-hint').textContent.includes('Gérer'), true, 'L’etape repas doit indiquer ou gerer les modeles');
+      assertEqual(doc.querySelector('#step-3 .meal-management-hint').textContent.includes('roue dentée'), true, 'L’etape repas doit indiquer ou gerer les modeles');
+      assertEqual(doc.querySelector('#step-3 .meal-management-hint use').getAttribute('href'), '#icon-settings', 'L’indication doit montrer la meme icone');
       app.fetchEntries = async () => [];
       appFrame.style.display = 'block';
       try {
@@ -387,8 +389,10 @@ async function runTests() {
           const manage = doc.getElementById('meal-management-button').getBoundingClientRect();
           const reset = doc.getElementById('reset-icon').getBoundingClientRect();
           assertEqual(logo.right <= title.left && title.right <= manage.left && manage.right <= reset.left, true, 'Les elements de l’en-tete ne doivent pas se chevaucher');
+          assertEqual(manage.width, 44, 'Le bouton de gestion doit rester compact');
           assertEqual(manage.width >= 44 && manage.height >= 44 && reset.width >= 44 && reset.height >= 44, true, 'Les actions de l’en-tete doivent rester tactiles');
-          assertEqual(reset.right <= app.innerWidth && doc.getElementById('meal-management-button').scrollWidth <= manage.width, true, 'Les actions et leur libelle doivent tenir sur mobile');
+          assertEqual(doc.querySelector('#meal-management-button svg').getBoundingClientRect().width, 24, 'L’icone de gestion doit etre plus grande');
+          assertEqual(reset.right <= app.innerWidth, true, 'Les actions doivent tenir sur mobile');
           const row = doc.querySelector('.date-time-row');
           const date = doc.getElementById('date').getBoundingClientRect();
           const time = doc.getElementById('time').getBoundingClientRect();
