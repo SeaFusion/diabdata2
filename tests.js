@@ -127,11 +127,11 @@ async function runTests() {
       foodName.value = 'repas en cours';
       foodName.dispatchEvent(new app.Event('input', { bubbles: true }));
       app.openMealManagement();
-      assertEqual(doc.getElementById('meal-entry-content').hidden, true, 'La saisie doit etre masquee pendant la gestion');
+      assertEqual(doc.getElementById('main-view').hidden, true, 'La saisie doit etre masquee pendant la gestion');
       assertEqual(doc.getElementById('meal-management-view').hidden, false, 'La gestion doit etre accessible depuis le mode manuel');
       assertEqual(doc.getElementById('modele-manager').closest('#meal-management-view') !== null, true, 'Les gestionnaires doivent etre regroupes dans la vue de gestion');
       app.closeMealManagement();
-      assertEqual(doc.getElementById('meal-entry-content').hidden, false, 'Le retour doit restaurer la saisie');
+      assertEqual(doc.getElementById('main-view').hidden, false, 'Le retour doit restaurer la saisie');
       assertEqual(doc.getElementById('meal-management-view').hidden, true, 'Le retour doit refermer la gestion');
       assertEqual(doc.getElementById('meal-manual').hidden, false, 'Le retour doit conserver le mode manuel');
       assertEqual(doc.querySelector('#meal-list input[type="text"]').value, 'repas en cours', 'Le retour ne doit pas effacer le repas en cours');
@@ -146,6 +146,85 @@ async function runTests() {
       }
     });
 
+    await runCase('Gestion dans l’en-tete depuis chaque etape et le bilan', async () => {
+      resetApp(app);
+      const frameStyle = appFrame.style.cssText;
+      const button = doc.getElementById('meal-management-button');
+      const back = doc.getElementById('meal-management-back');
+      assertEqual(button.textContent.trim(), 'Gérer', 'Le bouton global doit afficher son libelle');
+      assertEqual(button.querySelector('use').getAttribute('href'), '#icon-settings', 'Le bouton global doit conserver son icone');
+      assertEqual(doc.querySelector('#step-3 .meal-management-hint').textContent.includes('Gérer'), true, 'L’etape repas doit indiquer ou gerer les modeles');
+      app.fetchEntries = async () => [];
+      appFrame.style.display = 'block';
+      try {
+        doc.getElementById('glycemie').value = '123';
+        for (const step of [1, 2, 3, 4, 5]) {
+          app.goStep(step);
+          button.click();
+          assertEqual(doc.getElementById('main-view').hidden, true, 'La vue principale doit etre masquee');
+          assertEqual(button.getAttribute('aria-expanded'), 'true', 'Le bouton doit annoncer la gestion ouverte');
+          assertEqual(doc.activeElement, back, 'Le retour doit recevoir le focus');
+          back.click();
+          assertEqual(button.getAttribute('aria-expanded'), 'false', 'Le bouton doit annoncer la gestion fermee');
+          assertEqual(doc.activeElement, button, 'Le focus doit revenir au bouton de gestion');
+          assertEqual(doc.getElementById('wizard-label').textContent, `Étape ${step} / 5`, 'Le retour doit conserver l’etape');
+          assertEqual(doc.getElementById('glycemie').value, '123', 'La saisie doit etre conservee');
+        }
+        doc.querySelector('.tab[onclick*="rapport"]').click();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        button.click();
+        button.click();
+        assertEqual(doc.getElementById('tab-rapport').classList.contains('active'), true, 'Le retour doit conserver le bilan');
+        assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 5 / 5', 'Le retour du bilan doit conserver l’etape de saisie');
+        assertEqual(doc.getElementById('glycemie').value, '123', 'Le retour du bilan doit conserver la saisie');
+      } finally {
+        app.closeMealManagement(false);
+        doc.getElementById('tab-saisie-button').click();
+        appFrame.style.cssText = frameStyle;
+        resetApp(app);
+      }
+    });
+
+    await runCase('Brouillons conserves pendant la gestion globale', async () => {
+      resetApp(app);
+      app.fetchCustomFoods = async () => [{ id: 'existing', name: 'repas existant', portion: 'assiette', dose: 3 }];
+      app.fetchModeles = async () => [{ id: 'draft', nom: 'Repas', repas: [{ name: 'pomme', grammes: '100', insulin: '2' }] }];
+      await app.loadCustomFoods();
+      await app.refreshModeles();
+      try {
+        app.goStep(3);
+        app.setMealMode('custom');
+        app.openCustomFoodCreator();
+        doc.getElementById('custom-food-name').value = 'brouillon rapide';
+        doc.getElementById('custom-food-portion').value = 'une portion';
+        doc.getElementById('custom-food-dose').value = '2';
+        doc.getElementById('custom-food-status').textContent = 'Message conservé';
+        app.openMealManagement();
+        assertEqual(doc.getElementById('custom-food-form').parentElement.id, 'custom-food-form-home', 'Le formulaire doit etre accessible dans la gestion');
+        app.confirm = () => false;
+        app.editCustomFood('existing');
+        assertEqual(doc.getElementById('custom-food-name').value, 'brouillon rapide', 'Refuser une modification doit conserver le brouillon rapide');
+        app.confirm = () => true;
+        doc.getElementById('modele-manager').open = true;
+        app.editModele('draft');
+        doc.getElementById('modele-name').value = 'brouillon modèle';
+        doc.getElementById('modele-name').dispatchEvent(new app.Event('input', { bubbles: true }));
+        app.closeMealManagement();
+        assertEqual(doc.getElementById('custom-food-form').parentElement.id, 'meal-custom-form-slot', 'Le formulaire doit revenir dans le createur');
+        assertEqual(doc.getElementById('custom-food-status').parentElement.id, 'meal-custom-status-slot', 'Le statut doit revenir dans le createur');
+        assertEqual(doc.getElementById('custom-food-name').value, 'brouillon rapide', 'Le brouillon rapide doit etre conserve');
+        assertEqual(doc.getElementById('custom-food-portion').value, 'une portion', 'La portion doit etre conservee');
+        assertEqual(doc.getElementById('custom-food-dose').value, '2', 'La dose doit etre conservee');
+        assertEqual(doc.getElementById('custom-food-status').textContent, 'Message conservé', 'Le statut doit etre conserve');
+        app.openMealManagement();
+        assertEqual(doc.getElementById('modele-name').value, 'brouillon modèle', 'Le brouillon du modele doit etre conserve');
+      } finally {
+        app.closeMealManagement(false);
+        doc.getElementById('modele-manager').open = false;
+        resetApp(app);
+      }
+    });
+
     await runCase('Utiliser un repas depuis la gestion affiche la saisie chargee', async () => {
       resetApp(app);
       app.fetchModeles = async () => [
@@ -156,13 +235,15 @@ async function runTests() {
       const manager = doc.getElementById('modele-manager');
       manager.open = true;
       try {
-        for (const mode of ['modele', 'custom', 'bolus', 'resucrage', 'manual', 'menu']) {
+        app.fetchEntries = async () => [];
+        for (const mode of ['modele', 'custom', 'bolus', 'resucrage', 'manual', 'menu', 'bilan']) {
           resetApp(app);
           app.setMealMode('modele');
           const select = doc.getElementById('meal-preset-select');
           select.value = 'a';
           app.selectMealPreset();
-          if (mode !== 'modele') app.setMealMode(mode);
+          if (mode !== 'modele' && mode !== 'bilan') app.setMealMode(mode);
+          if (mode === 'bilan') doc.querySelector('.tab[onclick*="rapport"]').click();
           app.openMealManagement();
           doc.querySelector('#modele-items [data-modele-id="b"]').click();
           const use = doc.querySelector('#modele-items button[aria-label="Utiliser Repas B"]');
@@ -173,6 +254,8 @@ async function runTests() {
           app.confirm = () => true;
           use.click();
           assertEqual(doc.getElementById('meal-management-view').hidden, true, 'Confirmer doit fermer la gestion');
+          assertEqual(doc.getElementById('tab-saisie').classList.contains('active'), true, 'Le repas doit etre charge dans l’onglet saisie');
+          assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 3 / 5', 'Le repas doit etre affiche a l’etape 3');
           assertEqual(doc.getElementById('meal-manual').hidden, false, 'Le repas charge doit etre affiche dans Manuel');
           assertEqual(doc.querySelector('#meal-list input[type="text"]').value, 'aliment B', 'Le repas affiche doit etre celui charge');
           assertEqual(doc.querySelector('#meal-list input[type="number"]').value, '150', 'La quantite affichee doit correspondre au repas charge');
@@ -183,6 +266,7 @@ async function runTests() {
         }
       } finally {
         app.confirm = () => true;
+        doc.getElementById('tab-saisie-button').click();
         manager.open = false;
         resetApp(app);
       }
@@ -298,6 +382,13 @@ async function runTests() {
         assertEqual(doc.querySelector('[aria-labelledby="bonus-label"]').getAttribute('role'), 'group', 'Le compteur doit etre associe a son libelle');
         for (const width of [320, 360, 375]) {
           appFrame.style.width = `${width}px`;
+          const logo = doc.querySelector('header .logo').getBoundingClientRect();
+          const title = doc.querySelector('header h1').getBoundingClientRect();
+          const manage = doc.getElementById('meal-management-button').getBoundingClientRect();
+          const reset = doc.getElementById('reset-icon').getBoundingClientRect();
+          assertEqual(logo.right <= title.left && title.right <= manage.left && manage.right <= reset.left, true, 'Les elements de l’en-tete ne doivent pas se chevaucher');
+          assertEqual(manage.width >= 44 && manage.height >= 44 && reset.width >= 44 && reset.height >= 44, true, 'Les actions de l’en-tete doivent rester tactiles');
+          assertEqual(reset.right <= app.innerWidth && doc.getElementById('meal-management-button').scrollWidth <= manage.width, true, 'Les actions et leur libelle doivent tenir sur mobile');
           const row = doc.querySelector('.date-time-row');
           const date = doc.getElementById('date').getBoundingClientRect();
           const time = doc.getElementById('time').getBoundingClientRect();
@@ -361,7 +452,7 @@ async function runTests() {
       await new Promise(resolve => setTimeout(resolve, 0));
     });
 
-    await runCase('Glycemie valide requise pour passer a l’etape suivante', () => {
+    await runCase('Navigation et gestion sans glycémie', () => {
       resetApp(app);
       const glycemie = doc.getElementById('glycemie');
       const reportValidity = glycemie.reportValidity;
@@ -369,12 +460,18 @@ async function runTests() {
       glycemie.reportValidity = () => { reports++; return false; };
       try {
         doc.querySelector('#step-1 .step-next-btn').click();
-        assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Une glycemie vide doit bloquer la navigation');
-        assertEqual(reports, 1, 'Le message de validation doit etre affiche');
+        assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 2 / 5', 'Une glycemie vide ne doit pas bloquer la navigation');
+        doc.querySelector('#step-2 .step-next-btn').click();
+        assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 3 / 5', 'La gestion doit etre accessible sans glycemie');
+        doc.getElementById('meal-management-button').click();
+        assertEqual(doc.getElementById('meal-management-view').hidden, false, 'Le menu de gestion doit pouvoir s’ouvrir');
+        app.closeMealManagement();
+        app.goStep(1);
         glycemie.value = '10';
         doc.querySelector('#step-1 .step-next-btn').click();
-        assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Une glycemie hors limites doit bloquer la navigation');
-        assertEqual(reports, 2, 'Le message de validation doit aussi signaler une valeur hors limites');
+        assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 2 / 5', 'Une glycemie hors limites ne doit pas bloquer la navigation');
+        assertEqual(reports, 0, 'La validation ne doit pas interrompre la navigation');
+        app.goStep(1);
         glycemie.value = '120';
         doc.querySelector('#step-1 .step-next-btn').click();
         assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 2 / 5', 'Une glycemie valide doit permettre la navigation');
@@ -398,12 +495,22 @@ async function runTests() {
         savedData = data;
         return new Promise(resolve => { resolveSave = resolve; });
       };
-      glycemie.reportValidity = () => false;
+      let reports = 0;
+      glycemie.reportValidity = () => { reports++; return false; };
       quickButton.click();
-      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Une glycemie vide doit bloquer le resume');
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 5 / 5', 'Le resume doit rester accessible sans glycemie');
+      assertEqual(doc.getElementById('entry-summary').textContent.includes('Non renseignée · Requise pour enregistrer'), true, 'Le resume doit signaler la glycemie manquante');
+      await app.submitData();
+      assertEqual(saveCalls, 0, 'Une glycemie vide doit bloquer l’enregistrement');
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'L’enregistrement doit revenir a la glycemie manquante');
       glycemie.value = '10';
       quickButton.click();
-      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Une glycemie hors limites doit bloquer le resume');
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 5 / 5', 'Une glycemie hors limites ne doit pas bloquer le resume');
+      assertEqual(doc.getElementById('entry-summary').textContent.includes('Valeur invalide'), true, 'Le resume doit signaler une glycemie hors limites');
+      await app.submitData();
+      assertEqual(saveCalls, 0, 'Une glycemie hors limites doit bloquer l’enregistrement');
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'L’enregistrement doit revenir a la glycemie invalide');
+      assertEqual(reports, 2, 'Le message de validation doit etre affiche seulement a l’enregistrement');
       glycemie.reportValidity = reportValidity;
       glycemie.value = '125';
       doc.querySelector('.trend-btn[data-val="Stable"]').click();
@@ -809,7 +916,7 @@ async function runTests() {
       assertEqual(stored[0].name, 'Jus', 'La modification doit etre enregistree');
       stored.push({ id: 'hypo-2', name: 'Banane initiale', portion: 'une banane' });
       await app.loadResucrages();
-      doc.querySelectorAll('#resucrage-items .modele-item-toggle')[1].click();
+      Array.from(doc.querySelectorAll('#resucrage-items .modele-item-toggle')).find(button => button.textContent === 'Banane initiale').click();
       assertEqual(doc.getElementById('resucrage-edit-form').textContent.includes('une banane'), true, 'La portion historique doit rester visible');
       doc.getElementById('resucrage-edit-name').value = 'Banane';
       await app.editResucrage({ preventDefault() {} }, 'hypo-2');
@@ -886,10 +993,10 @@ async function runTests() {
       assertEqual(app.collectData().repas.includes('banane'), true, 'Refuser le remplacement doit conserver la modification manuelle');
       app.confirm = () => true;
       app.setMealMode('manual');
-      doc.querySelector('#resucrage-items .modele-item-toggle').click();
+      Array.from(doc.querySelectorAll('#resucrage-items .modele-item-toggle')).find(button => button.textContent === 'Jus').click();
       doc.getElementById('resucrage-edit-name').value = 'Jus modifié';
       app.confirm = () => false;
-      doc.querySelector('#resucrage-items .modele-item-toggle').click();
+      Array.from(doc.querySelectorAll('#resucrage-items .modele-item-toggle')).find(button => button.textContent === 'Jus').click();
       assertEqual(doc.getElementById('resucrage-edit-name').value, 'Jus modifié', 'Refuser doit conserver le modele ouvert et ses modifications');
       app.confirm = () => true;
       doc.getElementById('resucrage-name').value = 'Autre';
@@ -913,6 +1020,53 @@ async function runTests() {
       assertEqual(doc.getElementById('resucrage-retry').hidden, false, 'Une erreur de chargement doit proposer une nouvelle tentative');
       assertEqual(doc.getElementById('resucrage-choice-retry').hidden, false, 'La nouvelle tentative doit aussi etre accessible depuis le choix rapide');
       app.clearResucrages();
+      resetApp(app);
+    });
+
+    await runCase('Tri alphabétique des modèles dans Gérer', async () => {
+      resetApp(app);
+      let modelRows = [
+        { id: 'z', nom: 'Zèbre', repas: [{ name: 'repas', grammes: '100', insulin: '2' }], bonus: '' },
+        { id: 'e', nom: 'Éclair', repas: [{ name: 'repas', grammes: '100', insulin: '2' }], bonus: '' },
+        { id: 'a', nom: 'abricot', repas: [{ name: 'repas', grammes: '100', insulin: '2' }], bonus: '' },
+        { id: 'b', nom: 'Banane', repas: [{ name: 'repas', grammes: '100', insulin: '2' }], bonus: '' }
+      ];
+      const originalOrder = modelRows.map(item => item.id).join(',');
+      app.fetchModeles = async () => modelRows;
+      app.updateModele = async (id, data) => {
+        modelRows = modelRows.map(item => item.id === id ? { ...item, ...data } : item);
+      };
+      await app.refreshModeles();
+      const mealNames = () => Array.from(doc.querySelectorAll('#modele-items .modele-item-toggle')).map(button => button.textContent).join(',');
+      assertEqual(mealNames(), 'abricot,Banane,Éclair,Zèbre', 'Les repas doivent etre classes par nom en francais');
+      assertEqual(modelRows.map(item => item.id).join(','), originalOrder, 'Le tri ne doit pas modifier l’ordre des donnees chargees');
+      app.openMealManagement();
+      app.editModele('e');
+      doc.getElementById('modele-name').value = 'Ananas';
+      doc.getElementById('modele-name').dispatchEvent(new app.Event('input', { bubbles: true }));
+      await app.saveModeleEdits({ preventDefault() {} });
+      assertEqual(mealNames(), 'abricot,Ananas,Banane,Zèbre', 'Renommer doit repositionner le repas');
+      assertEqual(modelRows.find(item => item.id === 'e').nom, 'Ananas', 'Le tri doit conserver la bonne cible de modification');
+
+      let resucrageRows = [
+        { id: 'z', name: 'Zeste' }, { id: 'e', name: 'Éclair' },
+        { id: 'a', name: 'abricot' }, { id: 'b', name: 'Banane' }
+      ];
+      app.fetchResucrages = async () => resucrageRows;
+      app.updateResucrage = async (id, data) => {
+        resucrageRows = resucrageRows.map(item => item.id === id ? { ...item, ...data } : item);
+      };
+      await app.loadResucrages();
+      const resucrageNames = () => Array.from(doc.querySelectorAll('#resucrage-items .modele-item-toggle')).map(button => button.textContent).join(',');
+      assertEqual(resucrageNames(), 'abricot,Banane,Éclair,Zeste', 'Les modeles de resucrage doivent etre classes par nom');
+      assertEqual(Array.from(doc.querySelectorAll('#resucrage-choices button')).map(button => button.textContent).join(','), 'Zeste,Éclair,abricot,Banane', 'Le tri de gestion ne doit pas changer l’ordre du choix rapide');
+      Array.from(doc.querySelectorAll('#resucrage-items .modele-item-toggle')).find(button => button.textContent === 'Éclair').click();
+      doc.getElementById('resucrage-edit-name').value = 'Ananas';
+      await app.editResucrage({ preventDefault() {} }, 'e');
+      assertEqual(resucrageNames(), 'abricot,Ananas,Banane,Zeste', 'Renommer doit repositionner le resucrage');
+      assertEqual(resucrageRows.find(item => item.id === 'e').name, 'Ananas', 'La modification doit cibler le bon modele');
+      app.clearResucrages();
+      app.closeMealManagement();
       resetApp(app);
     });
 
@@ -993,7 +1147,7 @@ async function runTests() {
       const grams = doc.querySelectorAll('#modele-editor-meals .meal-item')[1].querySelector('input[type="number"]');
       grams.value = '160';
       grams.dispatchEvent(new app.Event('input', { bubbles: true }));
-      assertEqual(doc.querySelectorAll('#modele-editor-meals .meal-item')[1].querySelector('input[type="number"]:last-of-type').value, '3', 'La modification des grammes doit conserver le calcul de dose habituel');
+      assertEqual(doc.querySelectorAll('#modele-editor-meals .meal-item')[1].querySelector('input[type="number"]:last-of-type').value, '2', 'Un ancien nom ambigu doit conserver la dose enregistree');
       app.addModeleEditorMeal();
       let extra = doc.querySelector('#modele-editor-meals .meal-item:last-child');
       let extraDose = extra.querySelector('input[type="number"]:last-of-type');
@@ -1029,7 +1183,7 @@ async function runTests() {
       assertEqual(stored[0].repas[0].insulin, '6', 'La dose modifiee doit etre enregistree');
       assertEqual(stored[0].repas[0].portion, '10 pièces', 'La portion modifiee doit etre enregistree');
       assertEqual(stored[0].repas[1].name, 'pomme', 'Les autres aliments doivent etre conserves');
-      assertEqual(stored[0].repas[1].insulin, 3, 'La dose recalculee doit etre conservee');
+      assertEqual(stored[0].repas[1].insulin, '2', 'La dose de l’ancien nom doit etre conservee');
       assertEqual(stored[0].repas[2].name, 'fromage', 'Un aliment ajoute doit etre enregistre');
       assertEqual(stored[0].bonus, '-1', 'Le bonus modifie doit etre enregistre');
       assertEqual(doc.getElementById('modele-editor').hidden, true, 'Le formulaire doit se fermer apres enregistrement');
@@ -1051,27 +1205,162 @@ async function runTests() {
       resetApp(app);
     });
 
+    await runCase('Enregistrer une variante comme nouveau repas type calculé', async () => {
+      resetApp(app);
+      let stored = [{
+        id: 'original', nom: 'Déjeuner', bonus: '+1',
+        repas: [
+          { name: 'Pomme, chair et peau, crue', grammes: '100', insulin: '7', portion: '' },
+          { name: 'plat maison', grammes: '', insulin: '4', portion: 'une portion' }
+        ]
+      }];
+      const original = JSON.stringify(stored[0]);
+      let saveCalls = 0, updateCalls = 0;
+      app.fetchModeles = async () => stored;
+      app.updateModele = async () => { updateCalls++; };
+      app.saveModele = async () => { saveCalls++; throw new Error('test copie'); };
+      await app.refreshModeles();
+      const currentName = doc.querySelector('#meal-list input[type="text"]');
+      currentName.value = 'repas en cours';
+      currentName.dispatchEvent(new app.Event('input', { bubbles: true }));
+      app.openMealManagement();
+      app.editModele('original');
+      const name = doc.getElementById('modele-name');
+      const copyButton = doc.getElementById('modele-editor-copy');
+      const status = doc.getElementById('modele-editor-status');
+      const event = { preventDefault() {} };
+      await app.saveModeleEdits(event, true);
+      assertEqual(status.textContent.includes('nom différent'), true, 'La variante doit avoir un nom different de l’original');
+      assertEqual(saveCalls, 0, 'Un nom identique ne doit pas creer de modele');
+
+      name.value = '  Déjeuner léger  ';
+      name.dispatchEvent(new app.Event('input', { bubbles: true }));
+      const grams = doc.querySelector('#modele-editor-meals .meal-item input[type="number"]');
+      grams.value = '160';
+      grams.dispatchEvent(new app.Event('input', { bubbles: true }));
+      doc.getElementById('modele-editor-bonus-plus').click();
+      app.addModeleEditorMeal();
+      const extra = doc.querySelector('#modele-editor-meals .meal-item:last-child');
+      const extraGrams = extra.querySelector('input[type="number"]');
+      extraGrams.value = '40';
+      extraGrams.dispatchEvent(new app.Event('input', { bubbles: true }));
+      await app.saveModeleEdits(event, true);
+      assertEqual(status.textContent.includes('nom de chaque aliment'), true, 'Une ligne incomplete doit aussi bloquer la copie');
+      assertEqual(saveCalls, 0, 'Une variante invalide ne doit pas etre creee');
+      extra.querySelector('.rm-btn').click();
+      await app.saveModeleEdits(event, true);
+      assertEqual(status.textContent.includes('Impossible d’enregistrer le nouveau'), true, 'Une erreur de creation doit etre visible');
+      assertEqual(name.value, '  Déjeuner léger  ', 'Une erreur doit conserver le brouillon');
+      assertEqual(JSON.stringify(stored[0]), original, 'Une erreur ne doit pas modifier l’original');
+
+      let finishSave;
+      const waitForSave = new Promise(resolve => { finishSave = resolve; });
+      app.saveModele = async data => {
+        saveCalls++;
+        await waitForSave;
+        stored = stored.concat({ id: 'copie', ...data });
+      };
+      copyButton.click();
+      assertEqual(copyButton.disabled, true, 'La creation doit bloquer les clics multiples');
+      await app.saveModeleEdits(event, true);
+      assertEqual(saveCalls, 2, 'Une seconde creation ne doit pas demarrer pendant la sauvegarde');
+      finishSave();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      assertEqual(stored.length, 2, 'La variante doit creer un nouveau modele');
+      assertEqual(JSON.stringify(stored[0]), original, 'La variante ne doit pas modifier l’original');
+      assertEqual(updateCalls, 0, 'La copie ne doit jamais mettre a jour l’original');
+      assertEqual(stored[1].nom, 'Déjeuner léger', 'Le nom de la variante doit etre conserve sans espaces superflus');
+      assertEqual(stored[1].repas[0].grammes, '160', 'La variante doit conserver la quantite modifiee');
+      assertEqual(stored[1].repas[0].insulin, 2, 'La variante doit conserver la dose estimee modifiee');
+      assertEqual(stored[1].repas[1].portion, 'une portion', 'La variante doit conserver les portions');
+      assertEqual(stored[1].bonus, '2', 'La variante doit conserver le bolus modifie');
+      assertEqual(doc.querySelectorAll('#modele-items .modele-item-toggle').length, 2, 'La liste doit afficher les deux modeles');
+      assertEqual(doc.getElementById('modele-editor').hidden, true, 'Le formulaire doit se fermer apres creation');
+      assertEqual(currentName.value, 'repas en cours', 'La copie ne doit pas modifier la saisie en cours');
+      app.closeMealManagement();
+      resetApp(app);
+    });
+
+    await runCase('Recherche Ciqual dans la gestion des repas types', async () => {
+      resetApp(app);
+      let stored = [{ id: 'test-ciqual', nom: 'Repas test', repas: [{ name: 'pomme', grammes: '100', insulin: '7' }], bonus: '' }];
+      app.fetchModeles = async () => stored;
+      app.updateModele = async (id, data) => { stored = [{ id, ...data }]; };
+      await app.refreshModeles();
+      const currentName = doc.querySelector('#meal-list input[type="text"]');
+      currentName.value = 'repas en cours';
+      currentName.dispatchEvent(new app.Event('input', { bubbles: true }));
+      app.openMealManagement();
+      app.editModele('test-ciqual');
+      const row = doc.querySelector('#modele-editor-meals .meal-item');
+      const name = row.querySelector('input[type="text"]');
+      const dose = row.querySelector('input[type="number"]:last-of-type');
+      const suggestions = row.querySelector('.meal-food-suggestions');
+      assertEqual(dose.value, '7', 'Ouvrir un ancien repas ne doit pas recalculer la dose');
+      name.value = 'pomme';
+      name.dispatchEvent(new app.Event('input', { bubbles: true }));
+      const appleName = 'Pomme, chair et peau, crue';
+      const apple = Array.from(suggestions.querySelectorAll('button')).find(button => button.textContent === appleName);
+      if (!apple || suggestions.hidden) throw new Error('La recherche doit proposer la pomme Ciqual dans la ligne.');
+      assertEqual(dose.value, '7', 'La recherche seule ne doit pas attribuer une valeur');
+      name.dispatchEvent(new app.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      assertEqual(suggestions.hidden, true, 'Echap doit fermer les suggestions');
+      name.dispatchEvent(new app.Event('input', { bubbles: true }));
+      Array.from(suggestions.querySelectorAll('button')).find(button => button.textContent === appleName).click();
+      assertEqual(name.value, appleName, 'La selection doit renseigner le nom Ciqual complet');
+      assertEqual(row.querySelector('.carb-hint').textContent.includes('11.6g gluc./100g'), true, 'La valeur doit venir de Ciqual');
+      assertEqual(dose.value, '1', 'La quantite existante doit utiliser la valeur selectionnee');
+
+      app.addModeleEditorMeal();
+      const added = doc.querySelector('#modele-editor-meals .meal-item:last-child');
+      const addedName = added.querySelector('input[type="text"]');
+      const addedDose = added.querySelector('input[type="number"]:last-of-type');
+      const addedSuggestions = added.querySelector('.meal-food-suggestions');
+      addedName.value = 'aliment introuvable xyz';
+      addedName.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(addedSuggestions.hidden, true, 'Une recherche sans resultat ne doit rien selectionner');
+      addedDose.value = '6';
+      addedDose.dispatchEvent(new app.Event('input', { bubbles: true }));
+      addedName.value = 'crepe sarasin';
+      addedName.dispatchEvent(new app.Event('input', { bubbles: true }));
+      const galette = Array.from(addedSuggestions.querySelectorAll('button')).find(button => button.textContent.startsWith('Galette de sarrasin, nature'));
+      if (!galette) throw new Error('Les synonymes doivent fonctionner dans la gestion.');
+      galette.click();
+      assertEqual(addedDose.value, '', 'Une ancienne dose doit etre retiree si la nouvelle quantite est vide');
+      const grams = added.querySelector('input[type="number"]');
+      grams.value = '100';
+      grams.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(addedDose.value, '4', 'La galette selectionnee doit utiliser sa valeur Ciqual');
+      await app.saveModeleEdits({ preventDefault() {} });
+      assertEqual(stored[0].repas[0].name, appleName, 'Le nom Ciqual doit etre enregistre dans le repas type');
+      assertEqual(stored[0].repas[1].insulin, 4, 'La dose calculee doit etre enregistree');
+      assertEqual(currentName.value, 'repas en cours', 'La gestion ne doit pas modifier la saisie en cours');
+      app.closeMealManagement();
+      resetApp(app);
+    });
+
     await runCase('Composition rapide des aliments', () => {
       resetApp(app);
       const search = doc.getElementById('quick-food-search');
       search.value = 'pomme';
       search.dispatchEvent(new app.Event('input', { bubbles: true }));
-      const apple = Array.from(doc.querySelectorAll('.quick-food-btn')).find(button => button.textContent === '+ pomme');
+      const appleName = 'Pomme, chair et peau, crue';
+      const apple = Array.from(doc.querySelectorAll('.quick-food-btn')).find(button => button.textContent === '+ ' + appleName);
       if (!apple) throw new Error('La recherche doit proposer la pomme.');
       apple.click();
       assertEqual(doc.querySelectorAll('#meal-list .meal-item').length, 1, 'La ligne vide doit etre reutilisee');
       const name = doc.querySelector('#meal-list input[type="text"]');
       const grams = doc.querySelector('#meal-list input[type="number"]');
-      assertEqual(name.value, 'pomme', 'L’aliment choisi doit etre ajoute');
-      if (!doc.querySelector('.carb-hint').textContent.includes('14g gluc./100g')) {
+      assertEqual(name.value, appleName, 'L’aliment choisi doit etre ajoute');
+      if (!doc.querySelector('.carb-hint').textContent.includes('11.6g gluc./100g')) {
         throw new Error('La selection exacte de pomme ne doit pas utiliser les glucides de la pomme de terre.');
       }
       grams.value = '100';
       grams.dispatchEvent(new app.Event('input', { bubbles: true }));
-      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '2', 'La quantite doit utiliser le calcul existant');
+      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '1', 'La quantite doit utiliser le calcul existant');
       apple.click();
       assertEqual(doc.querySelectorAll('#meal-list .meal-item').length, 2, 'Ajouter un second aliment ne doit pas remplacer le premier');
-      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '2', 'La dose existante doit rester intacte');
+      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '1', 'La dose existante doit rester intacte');
       search.value = 'aliment introuvable xyz';
       search.dispatchEvent(new app.Event('input', { bubbles: true }));
       if (!doc.getElementById('quick-food-list').textContent.includes('Aucun aliment')) {
@@ -1079,6 +1368,33 @@ async function runTests() {
       }
       search.value = '';
       search.dispatchEvent(new app.Event('input', { bubbles: true }));
+    });
+
+    await runCase('Recherche locale Ciqual et galette de sarrasin', () => {
+      resetApp(app);
+      const search = doc.getElementById('quick-food-search');
+      const galette = 'Galette de sarrasin, nature, souple (à garnir) préemballée';
+      for (const query of ['crêpe de sarrasin', 'crepe sarasin', 'blé noir', 'sarrasin galette']) {
+        search.value = query;
+        search.dispatchEvent(new app.Event('input', { bubbles: true }));
+        const found = Array.from(doc.querySelectorAll('#quick-food-list .quick-food-btn'))
+          .some(button => button.textContent === '+ ' + galette);
+        assertEqual(found, true, 'La recherche doit proposer la galette Ciqual pour ' + query);
+      }
+      const button = Array.from(doc.querySelectorAll('#quick-food-list .quick-food-btn'))
+        .find(item => item.textContent === '+ ' + galette);
+      button.click();
+      assertEqual(doc.querySelector('#meal-list input[type="text"]').value, galette, 'La selection doit conserver le nom precis');
+      assertEqual(doc.querySelector('.carb-hint').textContent.includes('30.5g gluc./100g'), true, 'La valeur Ciqual doit correspondre a la galette selectionnee');
+      const grams = doc.querySelector('#meal-list input[type="number"]');
+      grams.value = '100';
+      grams.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '4', 'La valeur selectionnee doit alimenter le calcul existant');
+      assertEqual(app.lookupCarbs('pomme'), null, 'Un ancien nom ambigu ne doit pas recevoir de valeur arbitraire');
+      assertEqual(app.lookupCarbs('Galette de sarrasin, nature, souple'), null, 'Un nom Ciqual incomplet ne doit pas etre considere comme exact');
+      search.value = '';
+      search.dispatchEvent(new app.Event('input', { bubbles: true }));
+      resetApp(app);
     });
 
     await runCase('Recherche et utilisation des repas types calculés', async () => {
@@ -1095,7 +1411,7 @@ async function runTests() {
       await app.refreshModeles();
       const results = () => Array.from(doc.querySelectorAll('#quick-food-list .quick-modele-btn'));
       assertEqual(results().length, 3, 'Les repas types calculés doivent apparaitre sans etre confondus avec les aliments');
-      assertEqual(doc.querySelector('#quick-food-list .quick-food-btn:not(.quick-modele-btn)').textContent.includes('pomme'), true, 'Les aliments doivent rester accessibles');
+      assertEqual(doc.querySelector('#quick-food-list .quick-food-btn:not(.quick-modele-btn)').textContent.toLowerCase().includes('pomme'), true, 'Les aliments doivent rester accessibles');
       assertEqual(results()[0].textContent, 'Repas type calculé : Déjeuner pomme', 'Le type doit etre visible dans le resultat');
 
       results()[2].click();
@@ -1177,7 +1493,7 @@ async function runTests() {
         assertEqual(mic.getAttribute('aria-pressed'), 'true', 'L’etat de la dictee doit etre accessible');
         recognition.onresult({ resultIndex: 0, results: [[{ transcript: ' banane ' }]] });
         assertEqual(search.value, 'banane', 'La dictee doit remplacer la recherche precedente');
-        if (!Array.from(doc.querySelectorAll('.quick-food-btn')).some(button => button.textContent === '+ banane')) {
+        if (!Array.from(doc.querySelectorAll('.quick-food-btn')).some(button => button.textContent === '+ Banane, chair sans peau, crue')) {
           throw new Error('La dictee doit actualiser les resultats de recherche.');
         }
         recognition.onerror({ error: 'not-allowed' });
@@ -1322,6 +1638,37 @@ async function runTests() {
       app.clearCustomFoods();
     });
 
+    await runCase('Repas préparé historique portant un nom Ciqual', async () => {
+      resetApp(app);
+      let stored = [{ id: 'legacy', name: 'Pomme, chair et peau, crue', portion: 'une portion', dose: 4 }];
+      app.fetchCustomFoods = async () => stored;
+      app.persistCustomFood = async (id, food) => { stored = [{ id, ...food }]; };
+      await app.loadCustomFoods();
+      const search = doc.getElementById('quick-food-search');
+      search.value = 'Pomme, chair et peau, crue';
+      search.dispatchEvent(new app.Event('input', { bubbles: true }));
+      const buttons = Array.from(doc.querySelectorAll('#quick-food-list .quick-food-btn'));
+      const custom = buttons.find(button => button.textContent.endsWith('(repas préparé)'));
+      const ciqual = buttons.find(button => button.textContent.endsWith('(Ciqual)'));
+      if (!custom || !ciqual) throw new Error('Les deux aliments doivent etre distingues dans la recherche.');
+      custom.click();
+      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '4', 'Le repas prepare doit conserver sa dose');
+      resetApp(app);
+      ciqual.click();
+      const grams = doc.querySelector('#meal-list input[type="number"]');
+      grams.value = '100';
+      grams.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '1', 'La selection Ciqual doit utiliser sa propre valeur');
+      app.editCustomFood('legacy');
+      doc.getElementById('custom-food-dose').value = '5';
+      await app.saveCustomFood({ preventDefault() {} });
+      assertEqual(stored[0].dose, 5, 'Le repas historique doit rester modifiable sans changer son nom');
+      search.value = '';
+      search.dispatchEvent(new app.Event('input', { bubbles: true }));
+      app.clearCustomFoods();
+      resetApp(app);
+    });
+
     await runCase('Erreur de sauvegarde d’un aliment personnalise', async () => {
       app.fetchCustomFoods = async () => [];
       app.persistCustomFood = async () => { throw new Error('test'); };
@@ -1366,11 +1713,21 @@ async function runTests() {
       grams.value = '100';
       grams.dispatchEvent(new app.Event('input', { bubbles: true }));
       assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '', 'Un aliment recent sans correspondance exacte ne doit pas produire de dose automatique');
+      const insulin = doc.querySelector('#meal-list input[type="number"]:last-of-type');
+      insulin.value = '4';
+      insulin.dispatchEvent(new app.Event('input', { bubbles: true }));
+      grams.value = '150';
+      grams.dispatchEvent(new app.Event('input', { bubbles: true }));
+      assertEqual(insulin.value, '4', 'Modifier la quantite d’un ancien nom inconnu doit conserver la dose saisie');
+      assertEqual(doc.querySelector('.carb-hint').textContent.includes('Glucides inconnus'), true, 'Une valeur inconnue doit etre signalee');
     });
 
     await runCase('Enregistrement et reutilisation d’un repas rapide', async () => {
       resetApp(app);
-      const apple = Array.from(doc.querySelectorAll('.quick-food-btn')).find(button => button.textContent === '+ pomme');
+      const search = doc.getElementById('quick-food-search');
+      search.value = 'pomme';
+      search.dispatchEvent(new app.Event('input', { bubbles: true }));
+      const apple = Array.from(doc.querySelectorAll('.quick-food-btn')).find(button => button.textContent === '+ Pomme, chair et peau, crue');
       apple.click();
       const grams = doc.querySelector('#meal-list input[type="number"]');
       const insulin = doc.querySelector('#meal-list input[type="number"]:last-of-type');
@@ -1390,7 +1747,9 @@ async function runTests() {
       const restoredGrams = doc.querySelector('#meal-list input[type="number"]');
       restoredGrams.value = '160';
       restoredGrams.dispatchEvent(new app.Event('input', { bubbles: true }));
-      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '3', 'Modifier la quantite d’un modele doit actualiser l’estimation');
+      assertEqual(doc.querySelector('#meal-list input[type="number"]:last-of-type').value, '2', 'Modifier la quantite d’un modele doit actualiser l’estimation');
+      search.value = '';
+      search.dispatchEvent(new app.Event('input', { bubbles: true }));
     });
 
     await runCase('Calcul des glucides, bolus et total', () => {
@@ -1402,7 +1761,7 @@ async function runTests() {
 
       const name = doc.querySelector('#meal-list .meal-item input[type="text"]');
       const grams = doc.querySelector('#meal-list .meal-item input[type="number"]');
-      name.value = 'banane';
+      name.value = 'Banane, chair sans peau, crue';
       name.dispatchEvent(new app.Event('input', { bubbles: true }));
       if (!doc.querySelector('#meal-list .carb-hint').textContent.includes('estimation')) {
         throw new Error('L’indication par aliment doit préciser qu’il s’agit d’une estimation.');
@@ -1410,12 +1769,12 @@ async function runTests() {
       grams.value = '100';
       grams.dispatchEvent(new app.Event('input', { bubbles: true }));
 
-      assertEqual(doc.querySelector('#meal-list .meal-item input[type="number"]:last-of-type').value, '3', 'La dose calculee pour 100g de banane est incorrecte');
-      assertEqual(doc.getElementById('total-insulin').textContent, '3 U', 'Le total sans bonus est incorrect');
+      assertEqual(doc.querySelector('#meal-list .meal-item input[type="number"]:last-of-type').value, '2', 'La dose calculee pour 100g de banane est incorrecte');
+      assertEqual(doc.getElementById('total-insulin').textContent, '2 U', 'Le total sans bonus est incorrect');
 
       doc.getElementById('bonus-minus').click();
-      assertEqual(doc.getElementById('total-insulin').textContent, '2 U', 'Le malus n’est pas applique au total');
-      assertEqual(app.collectData().total_insuline, 2, 'Le total enregistre ne correspond pas au total affiche');
+      assertEqual(doc.getElementById('total-insulin').textContent, '1 U', 'Le malus n’est pas applique au total');
+      assertEqual(app.collectData().total_insuline, 1, 'Le total enregistre ne correspond pas au total affiche');
     });
 
     await runCase('Conservation des lignes sans nom', async () => {
@@ -1547,19 +1906,22 @@ async function runTests() {
       };
 
       const glycemie = doc.getElementById('glycemie');
-      glycemie.value = '120';
+      doc.getElementById('notes').value = 'Données à conserver';
       doc.querySelector('#step-1 .step-next-btn').click();
       doc.querySelector('#step-2 .step-next-btn').click();
       doc.querySelector('#step-3 .step-next-btn').click();
       doc.querySelector('#step-4 .step-next-btn').click();
-      glycemie.value = '';
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 5 / 5', 'Le recapitulatif doit etre accessible sans glycemie');
       await app.submitData();
       assertEqual(saveCalls, 0, 'Une entree sans glycemie ne doit pas etre enregistree');
       assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Le formulaire doit revenir au champ glycémie invalide');
+      assertEqual(doc.getElementById('notes').value, 'Données à conserver', 'Le retour doit conserver les autres donnees');
 
       glycemie.value = '10';
+      app.goStep(5);
       await app.submitData();
       assertEqual(saveCalls, 0, 'Une glycemie hors limites ne doit pas etre enregistree');
+      assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Une valeur hors limites doit ramener a l’etape 1');
 
       glycemie.value = '120';
       doc.querySelector('#step-1 .step-next-btn').click();
@@ -1569,6 +1931,7 @@ async function runTests() {
       await app.submitData();
       assertEqual(saveCalls, 1, 'Une glycemie valide doit permettre l’enregistrement');
       assertEqual(savedData.glycemie, '120', 'La glycemie valide n’est pas incluse dans l’entree');
+      assertEqual(savedData.notes, 'Données à conserver', 'Les donnees saisies avant correction doivent etre enregistrees');
     });
 
     await runCase('Reinitialisation du formulaire', () => {

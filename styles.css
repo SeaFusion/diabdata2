@@ -17,10 +17,11 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .app-dialog-confirm.danger{background:var(--red-soft);color:var(--red);border-color:var(--red)}
 .app-dialog-actions button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .page{max-width:640px;margin:0 auto}
-header{display:grid;grid-template-columns:78px minmax(0,1fr) 78px;align-items:center;gap:14px;margin-bottom:1.5rem;position:relative}
+header{display:grid;grid-template-columns:78px minmax(0,1fr) auto;align-items:center;gap:14px;margin-bottom:1.5rem;position:relative}
 header::after{content:'';position:absolute;left:0;right:0;bottom:-.75rem;height:1px;background:var(--border)}
 .logo{width:78px;height:52px;object-fit:contain;flex-shrink:0}
 header h1{min-width:0;text-align:center;font-family:'DM Sans',sans-serif;font-size:clamp(14px,4vw,18px);font-weight:600;letter-spacing:-.01em;line-height:1.3;color:var(--text)}
+.header-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:4px;margin-bottom:1.5rem}
 .tab{flex:1;padding:.6rem;border:none;background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;border-radius:10px;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:6px}
 .tab:hover{color:var(--text)}
@@ -31,11 +32,6 @@ header h1{min-width:0;text-align:center;font-family:'DM Sans',sans-serif;font-si
 .card:focus-within{border-color:var(--border2)}
 .card-title{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:.85rem;display:flex;align-items:center;gap:7px}
 .card-title .dot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.5}
-.meal-section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.meal-section-heading .card-title{flex:1;min-width:0}
-.meal-management-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;flex-shrink:0;margin-top:-.55rem;padding:.4rem .65rem;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font:500 13px 'DM Sans',sans-serif;cursor:pointer}
-.meal-management-button:hover{border-color:var(--accent-border);color:var(--accent)}
-.meal-management-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:.85rem}
 .date-time-row{grid-template-columns:repeat(2,minmax(0,1fr))}
 .row:last-child{margin-bottom:0}
@@ -111,9 +107,10 @@ input[type="date"]::-webkit-calendar-picker-indicator,input[type="time"]::-webki
 .quick-food-search-row input,.voice-field input{min-height:44px}
 .quick-food-label{font-size:12px;color:var(--muted);margin:.65rem 0 .4rem}
 .quick-food-list{display:flex;flex-wrap:wrap;gap:6px}
-.quick-food-btn{background:var(--surface);border:1px solid var(--border2);border-radius:20px;color:var(--text);font:inherit;font-size:12px;padding:.45rem .7rem;cursor:pointer}
+.quick-food-btn,.meal-food-option{background:var(--surface);border:1px solid var(--border2);border-radius:20px;color:var(--text);font:inherit;font-size:12px;padding:.45rem .7rem;cursor:pointer}
 .quick-modele-btn{border-color:var(--accent-border);text-align:left;overflow-wrap:anywhere;max-width:100%}
-.quick-food-btn:hover,.quick-food-btn:focus-visible{border-color:var(--accent);outline:none}
+.quick-food-btn:hover,.quick-food-btn:focus-visible,.meal-food-option:hover,.meal-food-option:focus-visible{border-color:var(--accent);outline:none}
+.meal-food-suggestions:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;margin:.4rem 0}
 .custom-food-manager{margin-top:.7rem;font-size:13px}
 .custom-food-manager summary{color:var(--accent);cursor:pointer}
 .custom-food-manager form{display:grid;gap:6px;margin-top:.7rem}
@@ -166,16 +163,19 @@ input[type="date"]::-webkit-calendar-picker-indicator,input[type="time"]::-webki
 .status.err{background:var(--red-soft);color:var(--red);border:1px solid rgba(247,111,111,.2);display:block}
 .sep{height:1px;background:var(--border);margin:.75rem 0}
 .hint{font-size:12px;color:#9ba5bd;margin-top:4px;line-height:1.5}
+.meal-management-hint{margin-bottom:.85rem}
 .glycemie-hint{color:#e1aa60}
 .required-marker{color:#e1aa60}
 a.hint-link{color:var(--accent);text-decoration:none}
 a.hint-link:hover{text-decoration:underline}
 ::placeholder{color:#8e98ab;opacity:1}
 /* Rapport */
-.refresh-icon{position:absolute;right:0;top:50%;transform:translateY(-50%);display:none;align-items:center;justify-content:center;width:44px;height:44px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--muted);font-size:16px;cursor:pointer;transition:all .15s}
+.refresh-icon{display:none;align-items:center;justify-content:center;flex-shrink:0;width:44px;height:44px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--muted);font-size:16px;cursor:pointer;transition:all .15s}
+.meal-management-button{width:auto;min-width:44px;padding:0 .65rem;gap:6px;color:var(--text);font:500 13px 'DM Sans',sans-serif;white-space:nowrap}
 .refresh-icon.visible{display:flex}
 .reset-icon{font-size:22px}
 .refresh-icon:hover{color:var(--text);border-color:var(--accent-border)}
+.refresh-icon:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1rem}
 .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem;text-align:center}
 .stat-card .s-val{font-family:'DM Mono',monospace;font-size:26px;font-weight:500;display:block;margin-bottom:4px}
@@ -275,5 +275,5 @@ tr:hover td{background:var(--surface2)}
 .entry-summary-row:last-child{border-bottom:none}
 .entry-summary-row dt{font-size:12px;color:var(--muted)}
 .entry-summary-row dd{margin:0;text-align:right;font-size:13px;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
-@media(max-width:480px){body{padding:1rem .75rem}header{grid-template-columns:64px minmax(0,1fr) 64px;gap:10px;margin-bottom:1rem}.logo{width:64px;height:auto}.tabs{margin-bottom:1rem}.wizard-progress{margin-bottom:.75rem}#step-1 .card{padding:1rem .75rem;margin-bottom:.75rem}#step-1 .card-title{margin-bottom:.6rem}.row{grid-template-columns:1fr}.date-time-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.date-time-row input{font-size:16px;padding:9px 6px}.trend-btn .lbl{display:none}.stat-grid{grid-template-columns:1fr 1fr}.step-activity-nav button{font-size:13px;padding:.75rem .6rem}.report-average-card{padding:1rem}.report-average-heading{grid-template-columns:minmax(0,1fr) auto}.report-average{grid-column:1}.report-average .sc-title{white-space:normal;text-align:center}#avg-gly{font-size:clamp(32px,11vw,48px)}.report-period-actions{grid-column:2;max-width:min(34vw,150px)}.report-period-actions .report-export-btn{white-space:normal}}
-@media(max-width:360px){header{grid-template-columns:54px minmax(0,1fr) 54px;gap:8px}.logo{width:54px}}
+@media(max-width:480px){body{padding:1rem .75rem}header{grid-template-columns:64px minmax(0,1fr) auto;gap:10px;margin-bottom:1rem}.logo{width:64px;height:auto}.tabs{margin-bottom:1rem}.wizard-progress{margin-bottom:.75rem}#step-1 .card{padding:1rem .75rem;margin-bottom:.75rem}#step-1 .card-title{margin-bottom:.6rem}.row{grid-template-columns:1fr}.date-time-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.date-time-row input{font-size:16px;padding:9px 6px}.trend-btn .lbl{display:none}.stat-grid{grid-template-columns:1fr 1fr}.step-activity-nav button{font-size:13px;padding:.75rem .6rem}.report-average-card{padding:1rem}.report-average-heading{grid-template-columns:minmax(0,1fr) auto}.report-average{grid-column:1}.report-average .sc-title{white-space:normal;text-align:center}#avg-gly{font-size:clamp(32px,11vw,48px)}.report-period-actions{grid-column:2;max-width:min(34vw,150px)}.report-period-actions .report-export-btn{white-space:normal}}
+@media(max-width:360px){header{grid-template-columns:54px minmax(0,1fr) auto;gap:8px}.logo{width:54px}}

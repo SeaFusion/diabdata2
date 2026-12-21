@@ -8,7 +8,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.3.6/pdfmake.min.js" integrity="sha384-urmoFv5D79jLxH00D21mQfwQ6Wan0iuEKugfYNx9due/T/+MgFq0MJn4QBSS89ga" crossorigin="anonymous"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.3.6/vfs_fonts.js" integrity="sha384-pkBUW1wxcm6m7ZjKDxADnNHqnz+Sx9sAL1ndsLNv/GZnWZgodPYsju1yxeyQnn0c" crossorigin="anonymous"></script>
-<script src="foods.js"></script>
+<script src="ciqual.js"></script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -48,12 +48,16 @@
   <header>
     <img class="logo" src="diabdata-logo.png" alt="Diab'data" width="78" height="52">
     <h1>Suivi des glycémies</h1>
-    <button type="button" class="refresh-icon reset-icon visible" id="reset-icon" onclick="resetForm()" aria-label="Réinitialiser le formulaire" title="Réinitialiser le formulaire"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
-    <button class="refresh-icon" id="refresh-icon" onclick="loadReport()" aria-label="Actualiser" title="Actualiser"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
+    <div class="header-actions">
+      <button type="button" class="refresh-icon meal-management-button visible" id="meal-management-button" onclick="toggleMealManagement()" title="Gérer" aria-controls="meal-management-view" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg> Gérer</button>
+      <button type="button" class="refresh-icon reset-icon visible" id="reset-icon" onclick="resetForm()" aria-label="Réinitialiser le formulaire" title="Réinitialiser le formulaire"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
+      <button type="button" class="refresh-icon" id="refresh-icon" onclick="loadReport()" aria-label="Actualiser" title="Actualiser"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
+    </div>
   </header>
 
+  <div id="main-view">
   <div class="tabs">
-    <button class="tab active" onclick="switchTab('saisie',this)"><svg class="icon" aria-hidden="true"><use href="#icon-edit"></use></svg> Saisie</button>
+    <button class="tab active" id="tab-saisie-button" onclick="switchTab('saisie',this)"><svg class="icon" aria-hidden="true"><use href="#icon-edit"></use></svg> Saisie</button>
     <button class="tab" onclick="switchTab('rapport',this)"><svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg> Bilan</button>
   </div>
 
@@ -130,10 +134,8 @@
     <div class="step-panel" id="step-3">
       <div id="meal-entry-content">
       <div class="card">
-        <div class="meal-section-heading">
-          <div class="card-title"><span class="dot"></span> Repas & insuline rapide</div>
-          <button type="button" class="meal-management-button" id="meal-management-button" onclick="openMealManagement()" aria-label="Gérer les repas et modèles" title="Gérer les repas et modèles"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg> Gérer</button>
-        </div>
+        <div class="card-title"><span class="dot"></span> Repas & insuline rapide</div>
+        <p class="hint meal-management-hint">Pour gérer vos modèles, utilisez <strong>Gérer</strong> en haut de l’écran.</p>
         <div id="meal-mode-menu">
           <p class="meal-mode-intro">Comment souhaitez-vous renseigner le repas ?</p>
           <div class="meal-mode-options">
@@ -210,7 +212,7 @@
         </div>
         <div id="meal-manual" hidden>
         <button type="button" class="meal-mode-return" onclick="setMealMode('menu')">← Retour au choix</button>
-        <p class="insulin-estimate-note">Doses automatiques : ratio de référence <strong id="insulin-ratio">8 g/U</strong>.</p>
+        <p class="insulin-estimate-note">Doses automatiques : ratio de référence <strong id="insulin-ratio">8 g/U</strong>. Les valeurs Ciqual peuvent différer de l'ancienne base : vérifiez la recette ou l'étiquette et la dose.</p>
         <div class="quick-foods">
           <div class="quick-foods-title">Composer rapidement</div>
           <label for="quick-food-search">Rechercher un aliment ou un repas type calculé</label>
@@ -254,79 +256,6 @@
         <button class="step-back-btn" onclick="goStep(2)">← Retour</button>
         <button class="step-next-btn" onclick="goStep(4)">Suivant →</button>
       </div>
-      </div>
-      <div id="meal-management-view" hidden>
-        <div class="card">
-          <button type="button" class="meal-mode-return" id="meal-management-back" onclick="closeMealManagement()">← Retour à la saisie</button>
-          <div class="card-title"><span class="dot"></span> Gérer les repas et modèles</div>
-          <p class="hint">Modifier un modèle ne change pas la saisie en cours. « Utiliser » un repas type la remplace, après confirmation si nécessaire.</p>
-          <details class="custom-food-manager" id="modele-manager">
-            <summary>Gérer les repas types calculés</summary>
-            <p class="hint">Ouvrez un repas pour le modifier ou utiliser sa version enregistrée dans la saisie en cours.</p>
-            <div id="modele-editor-home"><div id="modele-editor" hidden>
-              <form id="modele-form" onsubmit="saveModeleEdits(event)">
-                <fieldset id="modele-editor-fields">
-                  <label for="modele-name">Nom du repas type calculé</label>
-                  <input id="modele-name" type="text" required oninput="markModeleEditorDirty()">
-                  <p class="hint">Vérifiez les quantités et les doses. Modifier les grammes peut recalculer la dose estimée.</p>
-                  <div id="modele-editor-meals"></div>
-                  <button type="button" class="add-meal-btn" onclick="addModeleEditorMeal()">+ Ajouter un aliment</button>
-                  <span class="meal-bolus-label" id="modele-editor-bonus-label">Bolus / Malus insuline</span>
-                  <input id="modele-editor-bonus" type="hidden" oninput="markModeleEditorDirty()">
-                  <div class="meal-bolus-counter" role="group" aria-labelledby="modele-editor-bonus-label">
-                    <button type="button" class="modele-btn resucrage-count-btn" id="modele-editor-bonus-minus" onclick="changeMealBonus('editor',-1)" aria-label="Retirer 1 unité du bolus ou malus du modèle">−</button>
-                    <output id="modele-editor-bonus-output" aria-live="polite" aria-atomic="true">0 U</output>
-                    <button type="button" class="modele-btn resucrage-count-btn" id="modele-editor-bonus-plus" onclick="changeMealBonus('editor',1)" aria-label="Ajouter 1 unité au bolus ou malus du modèle">+</button>
-                  </div>
-                  <p class="hint">Pas de 1 U ; total minimum : 0 U.</p>
-                  <p class="hint bonus-counter-status" id="modele-editor-bonus-status" role="status"></p>
-                  <button type="button" class="modele-btn" id="modele-editor-bonus-reset" onclick="resetMealBonus('editor')" hidden>Réinitialiser le bolus / malus à 0 U</button>
-                  <p id="modele-editor-status" class="hint" role="status"></p>
-                  <div class="custom-food-actions">
-                    <button type="submit" class="modele-btn">Enregistrer les modifications</button>
-                    <button type="button" class="modele-btn" onclick="cancelModeleEditor()">Annuler</button>
-                  </div>
-                </fieldset>
-              </form>
-            </div></div>
-            <div id="modele-items"></div>
-            <p id="modele-status" class="hint" role="status"></p>
-            <button type="button" class="modele-btn" id="modele-retry" onclick="retryModeles()" hidden>Réessayer le chargement</button>
-          </details>
-          <details class="custom-food-manager" id="resucrage-manager">
-            <summary>Gérer resucrage</summary>
-            <form id="resucrage-create-form" onsubmit="createResucrage(event)">
-              <label for="resucrage-name">Nom du resucrage</label>
-              <input id="resucrage-name" type="text" maxlength="80" required>
-              <button type="submit" class="modele-btn" id="resucrage-create" disabled>Créer un modèle</button>
-            </form>
-            <div id="resucrage-items"></div>
-            <p id="resucrage-status" class="hint" role="status"></p>
-            <button type="button" class="modele-btn" id="resucrage-retry" onclick="loadResucrages()" hidden>Réessayer le chargement</button>
-          </details>
-          <details class="custom-food-manager" id="custom-food-manager" ontoggle="prefillCustomFood()">
-            <summary>Gérer les repas avec dose à estimer</summary>
-            <div id="custom-food-form-home">
-            <form id="custom-food-form" onsubmit="saveCustomFood(event)">
-              <p class="hint">Pour un repas déjà préparé, indiquez la portion et votre estimation de la dose.</p>
-              <label for="custom-food-name">Nom du repas</label>
-              <input id="custom-food-name" type="text" maxlength="80" placeholder="ex : plat de cantine" required>
-              <label for="custom-food-portion">Portion estimée</label>
-              <input id="custom-food-portion" type="text" maxlength="100" placeholder="ex : une assiette" required>
-              <label for="custom-food-dose">Dose d’insuline estimée pour cette portion (U)</label>
-              <input id="custom-food-dose" type="number" min="0" step="any" placeholder="ex : 4" required>
-              <p class="hint">La dose enregistrée est réutilisée telle quelle, sans adaptation au poids. Vérifiez la portion et la dose à chaque utilisation.</p>
-              <div class="custom-food-actions">
-                <button type="submit" class="modele-btn" id="custom-food-save" disabled>Enregistrer le repas</button>
-                <button type="button" class="modele-btn" id="custom-food-cancel" onclick="resetCustomFoodForm()" hidden>Annuler</button>
-              </div>
-            </form>
-            </div>
-            <div id="custom-food-items"></div>
-          </details>
-          <div id="custom-food-status-home"><p id="custom-food-status" class="hint" role="status"></p></div>
-          <button type="button" class="modele-btn" id="custom-food-retry" onclick="loadCustomFoods()" hidden>Réessayer le chargement</button>
-        </div>
       </div>
     </div>
 
@@ -414,6 +343,82 @@
       </div>
     </div>
   </div>
+  </div>
+      <div id="meal-management-view" hidden>
+        <div class="card">
+          <button type="button" class="meal-mode-return" id="meal-management-back" onclick="closeMealManagement()">← Retour</button>
+          <div class="card-title"><span class="dot"></span> Gérer</div>
+          <p class="hint">Modifier un modèle ne change pas la saisie en cours. « Utiliser » un repas type la remplace, après confirmation si nécessaire.</p>
+          <details class="custom-food-manager" id="modele-manager">
+            <summary>Gérer les repas types calculés</summary>
+            <p class="hint">Ouvrez un repas pour le modifier ou utiliser sa version enregistrée dans la saisie en cours.</p>
+            <div id="modele-editor-home"><div id="modele-editor" hidden>
+              <form id="modele-form" onsubmit="saveModeleEdits(event)">
+                <fieldset id="modele-editor-fields">
+                  <label for="modele-name">Nom du repas type calculé</label>
+                  <input id="modele-name" type="text" required oninput="markModeleEditorDirty()">
+                  <p class="hint">Vérifiez les quantités et les doses. Modifier les grammes peut recalculer la dose estimée.</p>
+                  <div id="modele-editor-meals"></div>
+                  <button type="button" class="add-meal-btn" onclick="addModeleEditorMeal()">+ Ajouter un aliment</button>
+                  <span class="meal-bolus-label" id="modele-editor-bonus-label">Bolus / Malus insuline</span>
+                  <input id="modele-editor-bonus" type="hidden" oninput="markModeleEditorDirty()">
+                  <div class="meal-bolus-counter" role="group" aria-labelledby="modele-editor-bonus-label">
+                    <button type="button" class="modele-btn resucrage-count-btn" id="modele-editor-bonus-minus" onclick="changeMealBonus('editor',-1)" aria-label="Retirer 1 unité du bolus ou malus du modèle">−</button>
+                    <output id="modele-editor-bonus-output" aria-live="polite" aria-atomic="true">0 U</output>
+                    <button type="button" class="modele-btn resucrage-count-btn" id="modele-editor-bonus-plus" onclick="changeMealBonus('editor',1)" aria-label="Ajouter 1 unité au bolus ou malus du modèle">+</button>
+                  </div>
+                  <p class="hint">Pas de 1 U ; total minimum : 0 U.</p>
+                  <p class="hint bonus-counter-status" id="modele-editor-bonus-status" role="status"></p>
+                  <button type="button" class="modele-btn" id="modele-editor-bonus-reset" onclick="resetMealBonus('editor')" hidden>Réinitialiser le bolus / malus à 0 U</button>
+                  <p id="modele-editor-status" class="hint" role="status"></p>
+                  <div class="custom-food-actions">
+                    <button type="submit" class="modele-btn">Enregistrer les modifications</button>
+                    <button type="button" class="modele-btn" id="modele-editor-copy" onclick="saveModeleEdits(event,true)">Enregistrer comme nouveau modèle</button>
+                    <button type="button" class="modele-btn" onclick="cancelModeleEditor()">Annuler</button>
+                  </div>
+                  <p class="hint">Pour créer un nouveau modèle, donnez-lui un nom différent de l'original.</p>
+                </fieldset>
+              </form>
+            </div></div>
+            <div id="modele-items"></div>
+            <p id="modele-status" class="hint" role="status"></p>
+            <button type="button" class="modele-btn" id="modele-retry" onclick="retryModeles()" hidden>Réessayer le chargement</button>
+          </details>
+          <details class="custom-food-manager" id="resucrage-manager">
+            <summary>Gérer resucrage</summary>
+            <form id="resucrage-create-form" onsubmit="createResucrage(event)">
+              <label for="resucrage-name">Nom du resucrage</label>
+              <input id="resucrage-name" type="text" maxlength="80" required>
+              <button type="submit" class="modele-btn" id="resucrage-create" disabled>Créer un modèle</button>
+            </form>
+            <div id="resucrage-items"></div>
+            <p id="resucrage-status" class="hint" role="status"></p>
+            <button type="button" class="modele-btn" id="resucrage-retry" onclick="loadResucrages()" hidden>Réessayer le chargement</button>
+          </details>
+          <details class="custom-food-manager" id="custom-food-manager" ontoggle="prefillCustomFood()">
+            <summary>Gérer les repas avec dose à estimer</summary>
+            <div id="custom-food-form-home">
+            <form id="custom-food-form" onsubmit="saveCustomFood(event)">
+              <p class="hint">Pour un repas déjà préparé, indiquez la portion et votre estimation de la dose.</p>
+              <label for="custom-food-name">Nom du repas</label>
+              <input id="custom-food-name" type="text" maxlength="80" placeholder="ex : plat de cantine" required>
+              <label for="custom-food-portion">Portion estimée</label>
+              <input id="custom-food-portion" type="text" maxlength="100" placeholder="ex : une assiette" required>
+              <label for="custom-food-dose">Dose d’insuline estimée pour cette portion (U)</label>
+              <input id="custom-food-dose" type="number" min="0" step="any" placeholder="ex : 4" required>
+              <p class="hint">La dose enregistrée est réutilisée telle quelle, sans adaptation au poids. Vérifiez la portion et la dose à chaque utilisation.</p>
+              <div class="custom-food-actions">
+                <button type="submit" class="modele-btn" id="custom-food-save" disabled>Enregistrer le repas</button>
+                <button type="button" class="modele-btn" id="custom-food-cancel" onclick="resetCustomFoodForm()" hidden>Annuler</button>
+              </div>
+            </form>
+            </div>
+            <div id="custom-food-items"></div>
+          </details>
+          <div id="custom-food-status-home"><p id="custom-food-status" class="hint" role="status"></p></div>
+          <button type="button" class="modele-btn" id="custom-food-retry" onclick="loadCustomFoods()" hidden>Réessayer le chargement</button>
+        </div>
+      </div>
 </div>
 
 <script type="module" src="firebase.js"></script>
