@@ -1934,7 +1934,54 @@ async function runTests() {
       assertEqual(savedData.notes, 'Données à conserver', 'Les donnees saisies avant correction doivent etre enregistrees');
     });
 
+    await runCase('Date valide requise avant enregistrement', async () => {
+      resetApp(app);
+      const date = doc.getElementById('date');
+      const originalSaveEntry = app.saveEntry;
+      const originalReportValidity = date.reportValidity;
+      const frameStyle = appFrame.style.cssText;
+      let savedData;
+      let reports = 0;
+      app.saveEntry = async data => { savedData = data; };
+      date.reportValidity = () => { reports++; return false; };
+      appFrame.style.display = 'block';
+      try {
+        assertEqual(date.required, true, 'La date doit etre obligatoire');
+        date.value = '';
+        doc.getElementById('glycemie').value = '120';
+        doc.getElementById('notes').value = 'Note conservée';
+        doc.querySelector('#step-1 .step-next-btn').click();
+        assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 2 / 5', 'La date vide ne doit pas bloquer la navigation');
+        app.goStep(5);
+        assertEqual(doc.getElementById('entry-summary').textContent.includes('Date non renseignée · Requise pour enregistrer'), true, 'Le recapitulatif doit signaler la date manquante');
+        await app.submitData();
+        assertEqual(savedData, undefined, 'Une date vide doit bloquer l’enregistrement');
+        assertEqual(doc.getElementById('wizard-label').textContent, 'Étape 1 / 5', 'Le formulaire doit revenir a la date');
+        assertEqual(doc.activeElement, date, 'Le focus doit revenir sur la date');
+        assertEqual(doc.getElementById('notes').value, 'Note conservée', 'Les autres donnees doivent etre conservees');
+        date.value = '10000-01-01';
+        app.goStep(5);
+        assertEqual(doc.getElementById('entry-summary').textContent.includes('Date invalide'), true, 'Le recapitulatif doit signaler une date invalide');
+        await app.submitData();
+        assertEqual(savedData, undefined, 'Une date hors limites doit bloquer l’enregistrement');
+        assertEqual(reports, 2, 'Les erreurs doivent etre signalees seulement a l’enregistrement');
+        const validDate = dateKeyDaysAgo(app, 0);
+        date.value = validDate;
+        app.goStep(5);
+        await app.submitData();
+        assertEqual(savedData.date, validDate, 'La date corrigee doit etre enregistree');
+        assertEqual(savedData.notes, 'Note conservée', 'Les autres donnees doivent rester intactes');
+        assertEqual(app.renderReport([savedData], validDate, 7), true, 'La mesure datee doit apparaitre dans le bilan');
+      } finally {
+        app.saveEntry = originalSaveEntry;
+        date.reportValidity = originalReportValidity;
+        appFrame.style.cssText = frameStyle;
+        resetApp(app);
+      }
+    });
+
     await runCase('Reinitialisation du formulaire', () => {
+      app.goStep(5);
       const newEntry = doc.getElementById('new-entry-btn');
       assertEqual(newEntry.textContent, 'Nouvelle saisie', 'Le bouton doit proposer une nouvelle saisie');
       assertEqual(newEntry.previousElementSibling.id, 'submit-btn', 'Le bouton doit etre sous Enregistrer');

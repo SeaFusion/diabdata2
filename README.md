@@ -3,9 +3,9 @@
 Les boutons « Enregistrer » des deux premières étapes ouvrent le récapitulatif.
 L'enregistrement définitif se fait après vérification à l'étape 5. Il inclut
 toutes les informations saisies, même celles des étapes intermédiaires.
-Les étapes et la gestion des aliments restent accessibles sans glycémie.
-Une glycémie valide reste obligatoire pour l'enregistrement définitif : si elle
-est absente ou hors limites, le formulaire revient à l'étape 1 pour la corriger.
+Les étapes et la gestion des aliments restent accessibles sans date ni glycémie.
+La date, préremplie, et une glycémie valide sont obligatoires pour l'enregistrement
+définitif : si elles sont absentes ou invalides, le formulaire revient à l'étape 1.
 À l'étape 5, « Nouvelle saisie » réinitialise le formulaire après confirmation.
 Les confirmations et messages s'affichent dans une fenêtre intégrée à
 l'application ; les actions de suppression ou d'abandon demandent confirmation.

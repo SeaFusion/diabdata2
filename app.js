@@ -1756,6 +1756,10 @@ function collectData(){
 
 function renderEntrySummary(){
   const data=collectData();
+  const dateInput=document.getElementById('date');
+  const date=data.date
+    ? `${data.date}${dateInput.validity.valid?'':' · Date invalide'}`
+    : 'Date non renseignée · Requise pour enregistrer';
   const glucoseInput=document.getElementById('glycemie');
   const glycemie=data.glycemie
     ? `${data.glycemie} mg/dL${glucoseInput.validity.valid?'':' · Valeur invalide'}`
@@ -1764,7 +1768,7 @@ function renderEntrySummary(){
     ? (document.getElementById('insuline-lente').value?`${data.insuline_lente} U`:'Dose non renseignée')
     : 'Non déclarée';
   const rows=[
-    ['Date & heure',[data.date,data.heure].filter(Boolean).join(' ')||'Non renseignées'],
+    ['Date & heure',[date,data.heure].filter(Boolean).join(' ')],
     ['Glycémie',`${glycemie}${data.tendance?' · '+data.tendance:''}`],
     ['Repas',data.repas||'Aucun repas saisi'],
     ['Insuline rapide',data.total_insuline+' U'],
@@ -1788,12 +1792,12 @@ function renderEntrySummary(){
   });
 }
 
-function validateGlycemie(){
-  const glycemie=document.getElementById('glycemie');
-  if(!glycemie.validity.valid){
+function validateEntryField(id){
+  const field=document.getElementById(id);
+  if(!field.validity.valid){
     goStep(1);
-    glycemie.focus();
-    glycemie.reportValidity();
+    field.focus();
+    field.reportValidity();
     return false;
   }
   return true;
@@ -1820,7 +1824,7 @@ function setSaveButtons(disabled,text){
 }
 
 async function submitData(){
-  if(saveInProgress||!validateGlycemie()||!validateCurrentBonus()||!validateMealPortions()) return;
+  if(saveInProgress||!validateEntryField('date')||!validateEntryField('glycemie')||!validateCurrentBonus()||!validateMealPortions()) return;
   const data=collectData();
   const mealNames=meals.map(m=>m.name);
   saveInProgress=true;
